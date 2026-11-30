@@ -1431,10 +1431,15 @@ class StoryEngine:
             f"- {lens_setting_labels.get(key, key.title())}: {int(value)}/10"
             for key, value in lens_settings.items()
         )
+        lens_settings_block = (
+            f"Craft control sliders:\n{lens_settings_text}"
+            if lens_settings_text
+            else ""
+        )
         style_lens_block = (
             "AUTHOR & STYLE LENS (craft traits only; original prose required):\n"
             f"{style_lens_context[:2200]}\n"
-            f"{('Craft control sliders:\n' + lens_settings_text) if lens_settings_text else ''}\n\n"
+            f"{lens_settings_block}\n\n"
             if style_lens_context
             else ""
         )
