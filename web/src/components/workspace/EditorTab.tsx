@@ -421,7 +421,7 @@ function ChapterEditor({
   async function autoSuggestTitle() {
     const p = projectRef.current;
     const titleBlank = !(p.title ?? "").trim() || /^untitled( project)?$/i.test(p.title.trim());
-    const sample = [p.genre, p.premise, latest.current.content.slice(0, 4000)].filter(Boolean).join("\\n\\n");
+    const sample = [p.genre, p.premise, latest.current.content.slice(0, 4000)].filter(Boolean).join("\n\n");
     if (!titleBlank || !sample.trim() || autoTitledProjects.has(p.id) || autoTitlingProjects.has(p.id)) return;
 
     autoTitlingProjects.add(p.id);
@@ -433,7 +433,7 @@ function ChapterEditor({
         instruction: "Create one distinctive, memorable working title for this book. Base it only on the premise and manuscript supplied; do not invent plot details. Prefer 2–6 words and never exceed 8 words. Return only the title, with no quotation marks, numbering, explanation, or alternatives.",
       });
       const title = raw
-        .split(/\\r?\\n/)[0]
+        .split(/\r?\n/)[0]
         .replace(/^\\s*(?:[-*•]\\s*|\\d+[.)]\\s*)/, "")
         .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
         .trim()
