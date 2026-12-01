@@ -241,14 +241,31 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
       title: p.title,
       summary: p.beat,
     }));
-    const { data, error } = await supabase.from("chapters").insert(rows).select("*");
-    if (!error && data) {
-      if (placeholder) await supabase.from("chapters").delete().eq("id", placeholder.id);
+    try {
+      const { data, error } = await supabase.from("chapters").insert(rows).select("*");
+      if (error || !data) {
+        setAiErr(error?.message ?? "Could not create chapters.");
+        return;
+      }
+      if (placeholder) {
+        const { data: removed, error: removeError } = await supabase.from("chapters").delete().eq("id", placeholder.id).select("id").maybeSingle();
+        if (removeError || !removed) {
+          // The new chapters exist; keep the original placeholder visible rather than hiding a row
+          // that may still exist in the database.
+          setChapters([...chapters, ...(data as Chapter[])].sort((a, b) => a.position - b.position));
+          setAiErr("The chapters were created, but the empty placeholder couldn't be removed. It is still shown so you can delete it safely.");
+          return;
+        }
+      }
       const kept = placeholder ? chapters.filter((c) => c.id !== placeholder.id) : chapters;
       setChapters([...kept, ...(data as Chapter[])].sort((a, b) => a.position - b.position));
       goToWrite();
-    } else setAiErr(error?.message ?? "Could not create chapters.");
-    setCreating(false);
+    } catch (e) {
+      console.error("Create chapters from outline failed", e);
+      setAiErr("Couldn't finish creating chapters. Refresh the Write tab and check which chapters were created before retrying.");
+    } finally {
+      setCreating(false);
+    }
   }
 
   async function onDelete() {
