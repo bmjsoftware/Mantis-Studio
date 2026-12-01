@@ -108,8 +108,8 @@ export default function Workspace({ initialProject, initialChapters, initialEnti
   // while the request is running.
   useEffect(() => {
     if (!isUntitled(project.title) || autoTitleAttempted.has(project.id) || autoTitleInFlight.has(project.id)) return;
-    const hasPremise = !!project.premise.trim();
-    if (!hasPremise && totalWords < 120) return;
+    const hasStarterMaterial = !!project.premise.trim() || !!project.outline.trim();
+    if (!hasStarterMaterial && totalWords < 120) return;
 
     const projectId = project.id;
     const startingTitle = project.title;
@@ -151,7 +151,7 @@ export default function Workspace({ initialProject, initialChapters, initialEnti
         }
 
         const latestProject = projectRef.current;
-        if (!isUntitled(latestProject.title) || latestProject.premise !== premise || latestProject.genre !== genre) {
+        if (!isUntitled(latestProject.title) || latestProject.premise !== premise || latestProject.genre !== genre || latestProject.outline !== outline) {
           setTitleStatus("");
           return;
         }
@@ -182,7 +182,7 @@ export default function Workspace({ initialProject, initialChapters, initialEnti
       } finally {
         autoTitleInFlight.delete(projectId);
       }
-    }, hasPremise ? 5_000 : 20_000);
+    }, hasStarterMaterial ? 5_000 : 20_000);
 
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
