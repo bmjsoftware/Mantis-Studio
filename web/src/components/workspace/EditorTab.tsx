@@ -434,9 +434,13 @@ function ChapterEditor({
       });
       const title = raw
         .split(/\r?\n/)[0]
-        .replace(/^\\s*(?:[-*•]\\s*|\\d+[.)]\\s*)/, "")
+        .replace(/^\s*(?:[-*•]\s*|\d+[.)]\s*)/, "")
+        .replace(/^title\s*:\s*/i, "")
         .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
         .trim()
+        .split(/\s+/)
+        .slice(0, 8)
+        .join(" ")
         .slice(0, 100);
       if (!title || /^untitled( project)?$/i.test(title)) return;
 
@@ -461,7 +465,9 @@ function ChapterEditor({
       }
     } catch (e) {
       console.error("Automatic working-title suggestion failed", { projectId: p.id, error: e });
-      // A later writing pause can retry; failed/empty responses aren't marked as complete.
+      // Don't keep spending requests after the included allowance is exhausted.
+      if (e instanceof AiClientError && e.needsKey) autoTitledProjects.add(p.id);
+      // Transient failures can retry on a later writing pause.
     } finally {
       autoTitlingProjects.delete(p.id);
     }
