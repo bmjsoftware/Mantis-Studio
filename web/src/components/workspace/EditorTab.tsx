@@ -251,7 +251,7 @@ function ChapterEditor({
 
   async function snapshot(title: string, content: string, words: number, reason: string) {
     if (!content.trim()) return;
-    await supabase.from("chapter_versions").insert({
+    const { error } = await supabase.from("chapter_versions").insert({
       chapter_id: chapter.id,
       project_id: project.id,
       user_id: project.user_id,
@@ -260,6 +260,10 @@ function ChapterEditor({
       word_count: words,
       reason,
     });
+    if (error) {
+      console.error("Failed to save chapter history", { chapterId: chapter.id, reason, error });
+      throw new Error("MANTIS couldn't save a recovery copy. No chapter changes were applied.");
+    }
   }
 
   const localDay = () => {
@@ -272,8 +276,8 @@ function ChapterEditor({
     if ("content" in patch) {
       const s = sessionStart.current;
       if (!s.saved) {
-        s.saved = true;
         await snapshot(s.title, s.content, s.words, "Before this session");
+        s.saved = true;
         lastSnapshotAt.current = Date.now();
       } else if (Date.now() - lastSnapshotAt.current > 10 * 60_000) {
         const c = latest.current;
@@ -316,26 +320,36 @@ function ChapterEditor({
   }, [chapter.updated_at]);
 
   async function keepMine() {
-    const { data } = await supabase.from("chapters").select("title, content, word_count, updated_at").eq("id", chapter.id).single();
-    if (data) {
+    try {
+      const { data, error } = await supabase.from("chapters").select("title, content, word_count, updated_at").eq("id", chapter.id).single();
+      if (error || !data) throw new Error("Couldn't load the saved chapter version.");
       await snapshot(data.title, data.content, data.word_count, "Other device's version");
       lastKnown.current = data.updated_at;
+      setConflict(false);
+      resolve("save");
+      setErr("");
+    } catch (e) {
+      console.error("Couldn't preserve the other saved chapter version", e);
+      setErr("Couldn't save a recovery copy of the other version. Your edits are still held here; retry when your connection is working.");
     }
-    setConflict(false);
-    resolve("save");
   }
 
   async function loadTheirs() {
-    const c = latest.current;
-    await snapshot(c.title, c.content, c.word_count, "This tab's version (replaced)");
-    const { data } = await supabase.from("chapters").select("title, content, word_count, summary, updated_at").eq("id", chapter.id).single();
-    resolve("discard");
-    if (data) {
+    try {
+      const c = latest.current;
+      await snapshot(c.title, c.content, c.word_count, "This tab's version (replaced)");
+      const { data, error } = await supabase.from("chapters").select("title, content, word_count, summary, updated_at").eq("id", chapter.id).single();
+      if (error || !data) throw new Error("Couldn't load the latest saved chapter version.");
+      resolve("discard");
       lastKnown.current = data.updated_at;
       loggedWords.current = data.word_count;
       patchLocal({ title: data.title, content: data.content, word_count: data.word_count, summary: data.summary, updated_at: data.updated_at });
+      setConflict(false);
+      setErr("");
+    } catch (e) {
+      console.error("Couldn't preserve this tab before loading the saved chapter", e);
+      setErr("Couldn't save a recovery copy, so nothing was discarded. Retry after checking your connection.");
     }
-    setConflict(false);
   }
 
   // --- Crash copy: unsaved text is also kept in this browser until the server has it ---
@@ -362,20 +376,32 @@ function ChapterEditor({
 
   async function restoreRecovered() {
     if (!recovered) return;
-    await snapshot(chapter.title, chapter.content, chapter.word_count, "Before restoring unsaved text");
-    set("title", recovered.title);
-    set("content", recovered.content);
-    setRecovered(null);
+    try {
+      await snapshot(chapter.title, chapter.content, chapter.word_count, "Before restoring unsaved text");
+      set("title", recovered.title);
+      set("content", recovered.content);
+      setRecovered(null);
+      setErr("");
+    } catch (e) {
+      console.error("Couldn't preserve the chapter before recovery", e);
+      setErr("Couldn't save the current chapter before restoring. Nothing was replaced; please retry.");
+    }
   }
 
   async function restoreVersion(v: { title: string; content: string; word_count: number }) {
-    await flush();
-    const c = latest.current;
-    await snapshot(c.title, c.content, c.word_count, "Before restore");
-    loggedWords.current = v.word_count; // restoring isn't new writing
-    set("title", v.title);
-    set("content", v.content);
-    await flush();
+    try {
+      await flush();
+      const c = latest.current;
+      await snapshot(c.title, c.content, c.word_count, "Before restore");
+      loggedWords.current = v.word_count; // restoring isn't new writing
+      set("title", v.title);
+      set("content", v.content);
+      await flush();
+      setErr("");
+    } catch (e) {
+      console.error("Couldn't preserve the chapter before restoring history", e);
+      setErr("Couldn't save the current chapter before restoring that version. Nothing was replaced; please retry.");
+    }
   }
 
   const [mode, setMode] = useState<AiMode>("draft");
@@ -682,16 +708,22 @@ function ChapterEditor({
     });
 
   /** Replace the quoted passage with the suggested fix. Refuses (rather than appending) if the quote isn't found. */
-  function applyFix(i: Issue, idx: number) {
+  async function applyFix(i: Issue, idx: number) {
     const at = i.quote ? chapter.content.indexOf(i.quote) : -1;
     if (at < 0 || !i.fix) {
       setErr("Couldn't find that exact passage any more, so nothing was changed. Edit it by hand.");
       return;
     }
-    void snapshot(chapter.title, chapter.content, chapter.word_count, "Before continuity fix");
-    lastSnapshotAt.current = Date.now();
-    set("content", chapter.content.slice(0, at) + i.fix + chapter.content.slice(at + i.quote.length));
-    setIssues((prev) => (prev ? prev.filter((_, j) => j !== idx) : prev));
+    try {
+      await snapshot(chapter.title, chapter.content, chapter.word_count, "Before continuity fix");
+      lastSnapshotAt.current = Date.now();
+      set("content", chapter.content.slice(0, at) + i.fix + chapter.content.slice(at + i.quote.length));
+      setIssues((prev) => (prev ? prev.filter((_, j) => j !== idx) : prev));
+      setErr("");
+    } catch (e) {
+      console.error("Continuity fix stopped because the history copy failed", e);
+      setErr("Couldn't save a recovery copy, so this fix wasn't applied. Please retry.");
+    }
   }
 
   const doAsk = (e?: React.FormEvent, preset?: string) => {
@@ -779,11 +811,8 @@ function ChapterEditor({
     }
   }
 
-  function applyResult(how: "append" | "replace" | "insert") {
+  async function applyResult(how: "append" | "replace" | "insert") {
     if (!result) return;
-    // Keep a copy before any AI change, so it can always be undone from History.
-    void snapshot(chapter.title, chapter.content, chapter.word_count, "Before AI edit");
-    lastSnapshotAt.current = Date.now();
     if (result.kind === "continue" || result.kind === "draft") {
       // AI-written words don't count toward the writer's own daily goal.
       loggedWords.current += countWords(result.text);
@@ -806,8 +835,17 @@ function ChapterEditor({
     if (how === "replace" && range) next = next.slice(0, range[0]) + result.text + next.slice(range[1]);
     else if (how === "insert" && range) next = next.slice(0, range[1]) + "\n\n" + result.text + next.slice(range[1]);
     else next = next.replace(/\s*$/, "") + (next.trim() ? "\n\n" : "") + result.text;
+    try {
+      await snapshot(chapter.title, chapter.content, chapter.word_count, "Before AI edit");
+    } catch (e) {
+      console.error("AI edit stopped because the history copy failed", e);
+      setErr("Couldn't save a recovery copy, so the AI edit wasn't applied. Please retry.");
+      return;
+    }
+    lastSnapshotAt.current = Date.now();
     set("content", next);
     setResult(null);
+    setErr("");
   }
 
   const readMins = Math.max(1, Math.round(chapter.word_count / READ_WPM));
