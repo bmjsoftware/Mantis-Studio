@@ -34,62 +34,140 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
   const chosen = useMemo(() => project.style_lenses ?? [], [project.style_lenses]);
 
   useEffect(() => {
-    void supabase
-      .from("knowledge_docs")
-      .select("id, project_id, title, category, word_count, created_at")
-      .or(`project_id.is.null,project_id.eq.${project.id}`)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => setDocs((data ?? []) as KnowledgeDoc[]));
-    void getLenses(project.id).then(setLenses);
+    let cancelled = false;
+    async function load() {
+      try {
+        const [documents, authorLenses] = await Promise.all([
+          supabase
+            .from("knowledge_docs")
+            .select("id, project_id, title, category, word_count, created_at")
+            .or(`project_id.is.null,project_id.eq.${project.id}`)
+            .order("created_at", { ascending: false }),
+          getLenses(project.id),
+        ]);
+        if (cancelled) return;
+        if (documents.error) {
+          setDocs([]);
+          setMsg({ ok: false, text: "Couldn't load your Knowledge Base documents. Refresh this tab to try again." });
+        } else {
+          setDocs((documents.data ?? []) as KnowledgeDoc[]);
+        }
+        setLenses(authorLenses);
+      } catch (e) {
+        if (cancelled) return;
+        console.error("Knowledge Base initial load failed", e);
+        setDocs([]);
+        setLenses({ all: [], suggested: [] });
+        setMsg({ ok: false, text: "Couldn't load the Knowledge Base. Check your connection and refresh this tab." });
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
 
-  async function saveProject(patch: Partial<Project>) {
-    setProject((prev) => ({ ...prev, ...patch }));
-    await supabase.from("projects").update(patch).eq("id", project.id);
+  async function saveProject(patch: Partial<Project>): Promise<boolean> {
+    try {
+      const { data, error } = await supabase.from("projects").update(patch).eq("id", project.id).select("id").maybeSingle();
+      if (error || !data) {
+        setMsg({ ok: false, text: error?.message ?? "Couldn't update this book's Knowledge Base settings. Refresh and try again." });
+        return false;
+      }
+      setProject((prev) => ({ ...prev, ...patch }));
+      return true;
+    } catch (e) {
+      console.error("Knowledge Base project setting save failed", e);
+      setMsg({ ok: false, text: "Couldn't save this setting. Please check your connection and retry." });
+      return false;
+    }
   }
 
   async function run(q = query, w = where) {
     if (!q.trim()) return;
     setQuery(q);
     setSearching(true);
-    setHits(await searchKnowledge(project.id, q, w));
-    setSearching(false);
+    setMsg(null);
+    try {
+      setHits(await searchKnowledge(project.id, q, w));
+    } catch (e) {
+      console.error("Knowledge Base search failed", e);
+      setHits([]);
+      setMsg({ ok: false, text: "Search couldn't be completed. Check your connection and try again." });
+    } finally {
+      setSearching(false);
+    }
   }
 
   async function add(form: FormData) {
     setBusyAdd(true);
     setMsg(null);
     form.set("scope", scope);
-    const res = await addKnowledgeDoc(form);
-    setBusyAdd(false);
-    if (res.error || !res.doc) return setMsg({ ok: false, text: res.error ?? "Couldn't add that." });
-    setDocs((d) => [res.doc!, ...(d ?? [])]);
-    setMsg({ ok: true, text: `Added “${res.doc.title}”. The AI will use it when it's relevant.` });
-    setAdding(false);
+    try {
+      const res = await addKnowledgeDoc(form);
+      if (res.error || !res.doc) {
+        setMsg({ ok: false, text: res.error ?? "Couldn't add that." });
+        return;
+      }
+      setDocs((d) => [res.doc!, ...(d ?? [])]);
+      setMsg({ ok: true, text: `Added “${res.doc.title}”. The AI will use it when it's relevant.` });
+      setAdding(false);
+    } catch (e) {
+      console.error("Knowledge Base document upload failed", e);
+      setMsg({ ok: false, text: "The document couldn't be added. Check your connection and try again." });
+    } finally {
+      setBusyAdd(false);
+    }
   }
 
   async function remove(d: KnowledgeDoc) {
-    const ok = await confirm({ title: `Delete “${d.title}”?`, body: "It will be removed from your Knowledge Base for every book that uses it.", confirmLabel: "Delete", danger: true });
+    const ok = await confirm({ title: `Delete "${d.title}"?`, body: "It will be removed from your Knowledge Base for every book that uses it.", confirmLabel: "Delete", danger: true });
     if (!ok) return;
-    const res = await deleteKnowledgeDoc(d.id);
-    if (!res.error) setDocs((list) => (list ?? []).filter((x) => x.id !== d.id));
+    setMsg(null);
+    try {
+      const res = await deleteKnowledgeDoc(d.id);
+      if (res.error) {
+        setMsg({ ok: false, text: res.error });
+        return;
+      }
+      setDocs((list) => (list ?? []).filter((x) => x.id !== d.id));
+      setMsg({ ok: true, text: "Deleted " + d.title + "." });
+    } catch (e) {
+      console.error("Knowledge document delete failed", e);
+      setMsg({ ok: false, text: "Could not delete this document. Please check your connection and retry." });
+    }
   }
+
 
   async function toggleDoc(d: KnowledgeDoc) {
     if (open === d.id) return setOpen(null);
     setOpen(d.id);
-    if (!passages[d.id]) {
-      const { data } = await supabase.from("knowledge_chunks").select("content").eq("doc_id", d.id).order("position").limit(40);
+    if (passages[d.id]?.length) return;
+    setMsg(null);
+    try {
+      const { data, error } = await supabase.from("knowledge_chunks").select("content").eq("doc_id", d.id).order("position").limit(40);
+      if (error) {
+        setPassages((p) => ({ ...p, [d.id]: [] }));
+        setMsg({ ok: false, text: "Could not load " + d.title + ". Close it and reopen to retry." });
+        return;
+      }
       setPassages((p) => ({ ...p, [d.id]: (data ?? []).map((r) => r.content as string) }));
+    } catch (e) {
+      console.error("Knowledge document preview failed", e);
+      setPassages((p) => ({ ...p, [d.id]: [] }));
+      setMsg({ ok: false, text: "Could not load " + d.title + ". Check your connection and reopen to retry." });
     }
   }
 
+
   async function sendTo(field: "style_guide" | "canon_rules", text: string) {
     const current = (project[field] ?? "").trim();
-    await saveProject({ [field]: current ? `${current}\n${text}` : text } as Partial<Project>);
-    setMsg({ ok: true, text: field === "style_guide" ? "Added to the style guide (Plan tab)." : "Added to the canon rules (Plan tab)." });
+    const merged = current ? current + "\n" + text : text;
+    const saved = await saveProject({ [field]: merged } as Partial<Project>);
+    if (saved) setMsg({ ok: true, text: field === "style_guide" ? "Added to the style guide (Plan tab)." : "Added to the canon rules (Plan tab)." });
   }
+
 
   const toggleLens = (name: string) => {
     const next = chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name].slice(-3);
@@ -244,12 +322,17 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
                     </div>
                     {open === d.id && (
                       <div className="max-h-80 space-y-2 overflow-y-auto border-t border-line p-3 text-sm text-muted">
-                        {(passages[d.id] ?? []).map((p, i) => (
-                          <p key={i} className="whitespace-pre-line">
-                            {p}
-                          </p>
-                        ))}
-                        {!passages[d.id] && <Loader2 size={14} className="animate-spin" />}
+                        {passages[d.id] === undefined ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : passages[d.id].length === 0 ? (
+                          <p className="text-xs">Couldn't load this document preview. Close and reopen it to retry.</p>
+                        ) : (
+                          passages[d.id].map((p, i) => (
+                            <p key={i} className="whitespace-pre-line">
+                              {p}
+                            </p>
+                          ))
+                        )}
                       </div>
                     )}
                   </div>

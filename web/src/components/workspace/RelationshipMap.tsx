@@ -83,8 +83,18 @@ export default function RelationshipMap({
   }
 
   async function removeLink(id: string) {
-    const { error } = await supabase.from("entity_links").delete().eq("id", id);
-    if (!error) setLinks((prev) => prev.filter((l) => l.id !== id));
+    setErr("");
+    try {
+      const { data, error } = await supabase.from("entity_links").delete().eq("id", id).select("id").maybeSingle();
+      if (error || !data) {
+        setErr(error?.message ?? "That relationship could not be found. Refresh and try again.");
+        return;
+      }
+      setLinks((prev) => prev.filter((l) => l.id !== id));
+    } catch (e) {
+      console.error("Relationship delete failed", e);
+      setErr("Couldn't remove that relationship. Please check your connection and retry.");
+    }
   }
 
   if (!nodes.length) {
