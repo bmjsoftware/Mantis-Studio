@@ -298,6 +298,7 @@ function ChapterEditor({
     }
     if (!error) {
       lastKnown.current = now;
+      patchLocal({ updated_at: now });
       try {
         localStorage.removeItem(`mantis-unsaved-${chapter.id}`);
       } catch {}
