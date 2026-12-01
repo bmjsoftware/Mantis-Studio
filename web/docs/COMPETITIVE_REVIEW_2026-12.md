@@ -43,6 +43,7 @@ These are open proposals, not released capabilities:
 - [PR #15](https://github.com/bmjsoftware/Mantis-Studio/pull/15): read-only visual chapter board, derived from the existing outline.
 - [PR #16](https://github.com/bmjsoftware/Mantis-Studio/pull/16): verified World Bible, relationship and Knowledge Base writes.
 - [PR #17](https://github.com/bmjsoftware/Mantis-Studio/pull/17): automatic, non-destructive working-title suggestions for new projects.
+- [PR #18](https://github.com/bmjsoftware/Mantis-Studio/pull/18): display already-saved Book Art covers on project tiles, with a gradient fallback and no automatic image spend.
 
 Do not count these as shipped features until they are merged, tested and deployed.
 
