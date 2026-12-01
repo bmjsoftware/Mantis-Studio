@@ -544,7 +544,6 @@ function ChapterEditor({
       applied.push({ quote: i.quote, fix: i.fix, problem: i.problem });
     }
     if (!applied.length) return;
-    const before = latest.current;
     await snapshot(before.title, before.content, before.word_count, "Before auto-fix");
     if (latest.current.content !== sourceContent) throw new Error("The chapter changed while its recovery copy was being saved.");
     lastSnapshotAt.current = Date.now();
