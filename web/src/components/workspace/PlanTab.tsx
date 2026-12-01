@@ -237,7 +237,8 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
     const rows = newFromOutline.map((p, i) => ({
       project_id: project.id,
       user_id: project.user_id,
-      position: (placeholder ? 0 : base) + i + 1,
+      // Place new chapters after the placeholder. If placeholder cleanup fails, positions remain unique.
+      position: base + i + 1,
       title: p.title,
       summary: p.beat,
     }));
