@@ -166,30 +166,46 @@ export default function WorldBibleTab({
         .map((a) => a.trim())
         .filter(Boolean),
     };
-    if (editing?.id) {
-      const { error } = await supabase.from("entities").update(row).eq("id", editing.id);
+    try {
+      if (editing?.id) {
+        const { data, error } = await supabase.from("entities").update(row).eq("id", editing.id).select("id").maybeSingle();
+        if (error) return setErr(error.message);
+        if (!data) return setErr("This World Bible entry could not be found. Refresh and try again.");
+        setEntities((prev) => prev.map((e) => (e.id === editing.id ? { ...e, ...row } : e)));
+      } else {
+        const { data, error } = await supabase
+          .from("entities")
+          .insert({ ...row, project_id: project.id, user_id: project.user_id })
+          .select("*")
+          .single();
+        if (error) return setErr(error.message);
+        if (!data) return setErr("The entry wasn't returned after saving. Refresh and check before trying again.");
+        setEntities((prev) => [...prev, data as Entity]);
+      }
+      setEditing(null);
+    } catch (e) {
+      console.error("World Bible save failed", e);
+      setErr("Couldn't save this World Bible entry. Please check your connection and retry.");
+    } finally {
       setSaving(false);
-      if (error) return setErr(error.message);
-      setEntities((prev) => prev.map((e) => (e.id === editing.id ? { ...e, ...row } : e)));
-    } else {
-      const { data, error } = await supabase
-        .from("entities")
-        .insert({ ...row, project_id: project.id, user_id: project.user_id })
-        .select("*")
-        .single();
-      setSaving(false);
-      if (error) return setErr(error.message);
-      setEntities((prev) => [...prev, data as Entity]);
     }
-    setEditing(null);
   }
 
   async function remove(e: Entity) {
     const ok = await confirm({ title: `Delete “${e.name}”?`, body: "It will be removed from the World Bible and the AI’s context.", confirmLabel: "Delete", danger: true });
     if (!ok) return;
-    await supabase.from("entities").delete().eq("id", e.id);
-    setEntities((prev) => prev.filter((x) => x.id !== e.id));
-    if (editing?.id === e.id) setEditing(null);
+    try {
+      const { data, error } = await supabase.from("entities").delete().eq("id", e.id).select("id").maybeSingle();
+      if (error || !data) {
+        setErr(error?.message ?? "This entry could not be found. Refresh the World Bible and try again.");
+        return;
+      }
+      setEntities((prev) => prev.filter((x) => x.id !== e.id));
+      if (editing?.id === e.id) setEditing(null);
+    } catch (e) {
+      console.error("World Bible delete failed", e);
+      setErr("Couldn't delete this entry. Please check your connection and retry.");
+    }
   }
 
   const counts = Object.fromEntries(ENTITY_CATEGORIES.map((c) => [c, entities.filter((e) => e.category === c).length]));
