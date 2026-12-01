@@ -16,6 +16,7 @@ export interface ProjectSummary {
   premise: string;
   target_words: number;
   updated_at: string;
+  cover_id: string | null;
   words: number;
   chapterCount: number;
 }
@@ -124,7 +125,15 @@ export default function ProjectsView({
                 className="group card flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:border-line-strong"
               >
                 <div className="relative h-28 p-5" style={{ background: coverFor(p.id + p.title) }}>
-                  <div className="absolute inset-0 bg-[linear-gradient(transparent,rgba(0,0,0,0.35))]" />
+                  {p.cover_id && (
+                    <div
+                      role="img"
+                      aria-label={`Cover art for ${p.title}`}
+                      className="absolute inset-0 bg-cover bg-center"
+                      style={{ backgroundImage: `url("/api/image?id=${encodeURIComponent(p.cover_id)}")` }}
+                    />
+                  )}
+                  <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(transparent,rgba(0,0,0,0.35))]" />
                   {p.genre && (
                     <span className="relative rounded-full bg-black/30 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur">
                       {p.genre}
