@@ -90,6 +90,7 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
     return { error };
   });
   const [aiBusy, setAiBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [aiErr, setAiErr] = useState("");
   const [chapterCount, setChapterCount] = useState(20);
 
@@ -258,7 +259,13 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
       confirmLabel: "Move to Trash",
       danger: true,
     });
-    if (ok) startDelete(() => deleteProject(project.id));
+    if (ok) {
+      setDeleteError("");
+      startDelete(async () => {
+        const result = await deleteProject(project.id);
+        if (result?.error) setDeleteError(result.error);
+      });
+    }
   }
 
   return (
@@ -497,6 +504,7 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
             </div>
           </Panel>
           <Panel icon={ScrollText} title="Project" hint="Books in the Trash can be restored for 30 days.">
+            {deleteError && <p className="mb-3 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger" role="alert">{deleteError}</p>}
             <button onClick={onDelete} disabled={deleting} className="btn-danger w-full">
               {deleting ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
               {deleting ? "Moving…" : "Move to Trash"}
