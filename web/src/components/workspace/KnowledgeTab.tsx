@@ -34,13 +34,37 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
   const chosen = useMemo(() => project.style_lenses ?? [], [project.style_lenses]);
 
   useEffect(() => {
-    void supabase
-      .from("knowledge_docs")
-      .select("id, project_id, title, category, word_count, created_at")
-      .or(`project_id.is.null,project_id.eq.${project.id}`)
-      .order("created_at", { ascending: false })
-      .then(({ data }) => setDocs((data ?? []) as KnowledgeDoc[]));
-    void getLenses(project.id).then(setLenses);
+    let cancelled = false;
+    async function load() {
+      try {
+        const [documents, authorLenses] = await Promise.all([
+          supabase
+            .from("knowledge_docs")
+            .select("id, project_id, title, category, word_count, created_at")
+            .or(`project_id.is.null,project_id.eq.${project.id}`)
+            .order("created_at", { ascending: false }),
+          getLenses(project.id),
+        ]);
+        if (cancelled) return;
+        if (documents.error) {
+          setDocs([]);
+          setMsg({ ok: false, text: "Couldn't load your Knowledge Base documents. Refresh this tab to try again." });
+        } else {
+          setDocs((documents.data ?? []) as KnowledgeDoc[]);
+        }
+        setLenses(authorLenses);
+      } catch (e) {
+        if (cancelled) return;
+        console.error("Knowledge Base initial load failed", e);
+        setDocs([]);
+        setLenses({ all: [], suggested: [] });
+        setMsg({ ok: false, text: "Couldn't load the Knowledge Base. Check your connection and refresh this tab." });
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
 
@@ -64,20 +88,37 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
     if (!q.trim()) return;
     setQuery(q);
     setSearching(true);
-    setHits(await searchKnowledge(project.id, q, w));
-    setSearching(false);
+    setMsg(null);
+    try {
+      setHits(await searchKnowledge(project.id, q, w));
+    } catch (e) {
+      console.error("Knowledge Base search failed", e);
+      setHits([]);
+      setMsg({ ok: false, text: "Search couldn't be completed. Check your connection and try again." });
+    } finally {
+      setSearching(false);
+    }
   }
 
   async function add(form: FormData) {
     setBusyAdd(true);
     setMsg(null);
     form.set("scope", scope);
-    const res = await addKnowledgeDoc(form);
-    setBusyAdd(false);
-    if (res.error || !res.doc) return setMsg({ ok: false, text: res.error ?? "Couldn't add that." });
-    setDocs((d) => [res.doc!, ...(d ?? [])]);
-    setMsg({ ok: true, text: `Added “${res.doc.title}”. The AI will use it when it's relevant.` });
-    setAdding(false);
+    try {
+      const res = await addKnowledgeDoc(form);
+      if (res.error || !res.doc) {
+        setMsg({ ok: false, text: res.error ?? "Couldn't add that." });
+        return;
+      }
+      setDocs((d) => [res.doc!, ...(d ?? [])]);
+      setMsg({ ok: true, text: `Added “${res.doc.title}”. The AI will use it when it's relevant.` });
+      setAdding(false);
+    } catch (e) {
+      console.error("Knowledge Base document upload failed", e);
+      setMsg({ ok: false, text: "The document couldn't be added. Check your connection and try again." });
+    } finally {
+      setBusyAdd(false);
+    }
   }
 
   async function remove(d: KnowledgeDoc) {
@@ -102,18 +143,20 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
   async function toggleDoc(d: KnowledgeDoc) {
     if (open === d.id) return setOpen(null);
     setOpen(d.id);
-    if (passages[d.id]) return;
+    if (passages[d.id]?.length) return;
     setMsg(null);
     try {
       const { data, error } = await supabase.from("knowledge_chunks").select("content").eq("doc_id", d.id).order("position").limit(40);
       if (error) {
-        setMsg({ ok: false, text: "Could not load " + d.title + ". Close it and try again." });
+        setPassages((p) => ({ ...p, [d.id]: [] }));
+        setMsg({ ok: false, text: "Could not load " + d.title + ". Close it and reopen to retry." });
         return;
       }
       setPassages((p) => ({ ...p, [d.id]: (data ?? []).map((r) => r.content as string) }));
     } catch (e) {
       console.error("Knowledge document preview failed", e);
-      setMsg({ ok: false, text: "Could not load " + d.title + ". Check your connection and retry." });
+      setPassages((p) => ({ ...p, [d.id]: [] }));
+      setMsg({ ok: false, text: "Could not load " + d.title + ". Check your connection and reopen to retry." });
     }
   }
 
@@ -279,12 +322,17 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
                     </div>
                     {open === d.id && (
                       <div className="max-h-80 space-y-2 overflow-y-auto border-t border-line p-3 text-sm text-muted">
-                        {(passages[d.id] ?? []).map((p, i) => (
-                          <p key={i} className="whitespace-pre-line">
-                            {p}
-                          </p>
-                        ))}
-                        {!passages[d.id] && <Loader2 size={14} className="animate-spin" />}
+                        {passages[d.id] === undefined ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : passages[d.id].length === 0 ? (
+                          <p className="text-xs">Couldn't load this document preview. Close and reopen it to retry.</p>
+                        ) : (
+                          passages[d.id].map((p, i) => (
+                            <p key={i} className="whitespace-pre-line">
+                              {p}
+                            </p>
+                          ))
+                        )}
                       </div>
                     )}
                   </div>
