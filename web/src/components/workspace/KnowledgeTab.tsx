@@ -44,9 +44,20 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
 
-  async function saveProject(patch: Partial<Project>) {
-    setProject((prev) => ({ ...prev, ...patch }));
-    await supabase.from("projects").update(patch).eq("id", project.id);
+  async function saveProject(patch: Partial<Project>): Promise<boolean> {
+    try {
+      const { data, error } = await supabase.from("projects").update(patch).eq("id", project.id).select("id").maybeSingle();
+      if (error || !data) {
+        setMsg({ ok: false, text: error?.message ?? "Couldn't update this book's Knowledge Base settings. Refresh and try again." });
+        return false;
+      }
+      setProject((prev) => ({ ...prev, ...patch }));
+      return true;
+    } catch (e) {
+      console.error("Knowledge Base project setting save failed", e);
+      setMsg({ ok: false, text: "Couldn't save this setting. Please check your connection and retry." });
+      return false;
+    }
   }
 
   async function run(q = query, w = where) {
