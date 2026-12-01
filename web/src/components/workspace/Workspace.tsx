@@ -121,7 +121,7 @@ export default function Workspace({ initialProject, initialChapters, initialEnti
       premise,
       outline.slice(0, 2500),
       ...[...chapters].sort((a, b) => a.position - b.position).slice(0, 3).map((chapter) => chapter.content.slice(0, 1800)),
-    ].filter(Boolean).join("\\n\\n").slice(0, 8500);
+    ].filter(Boolean).join("\n\n").slice(0, 8500);
 
     if (!sample.trim()) return;
     const timer = window.setTimeout(async () => {
@@ -136,12 +136,12 @@ export default function Workspace({ initialProject, initialChapters, initialEnti
           instruction: "Create one distinctive, memorable working title for this book. Base it only on the premise, outline and manuscript supplied; do not invent plot details. Prefer 2–6 words and never exceed 8 words. Return only the title, with no quotation marks, numbering, explanation, or alternatives.",
         });
         const title = raw
-          .split(/\\r?\\n/)[0]
-          .replace(/^\\s*(?:[-*•]\\s*|\\d+[.)]\\s*)/, "")
-          .replace(/^title\\s*:\\s*/i, "")
+          .split(/\r?\n/)[0]
+          .replace(/^\s*(?:[-*•]\s*|\d+[.)]\s*)/, "")
+          .replace(/^title\s*:\s*/i, "")
           .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
           .trim()
-          .split(/\\s+/)
+          .split(/\s+/)
           .slice(0, 8)
           .join(" ")
           .slice(0, 100);
