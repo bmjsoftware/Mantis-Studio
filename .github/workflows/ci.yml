@@ -63,7 +63,7 @@ jobs:
 
       - name: Audit web dependencies
         working-directory: web
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=low
 
       - name: Lint web app
         working-directory: web
