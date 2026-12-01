@@ -7,6 +7,25 @@ import { encrypt } from "@/lib/crypto";
 import { planFor } from "@/lib/plans";
 import { createAdminClient, getProfile, requireUser } from "@/lib/supabase/server";
 
+type UserSupabase = Awaited<ReturnType<typeof requireUser>>["supabase"];
+
+/** Remove a project whose required child rows could not be saved. */
+async function rollbackIncompleteProject(supabase: UserSupabase, projectId: string): Promise<boolean> {
+  const { error } = await supabase.from("projects").delete().eq("id", projectId);
+  if (error) {
+    console.error("Failed to roll back incomplete MANTIS project", { projectId, error });
+    return false;
+  }
+  return true;
+}
+
+function projectCreationFailure(projectId: string, removed: boolean, step: string): string {
+  return removed
+    ? `${step} failed. The incomplete project was removed; please try again.`
+    : `${step} failed, and MANTIS could not remove the incomplete project. Please contact support and include project ID ${projectId}.`;
+}
+
+
 export async function createProject(formData: FormData): Promise<{ error?: string } | void> {
   const { supabase, user } = await requireUser();
   if (!user) redirect("/login");
@@ -29,7 +48,11 @@ export async function createProject(formData: FormData): Promise<{ error?: strin
   if (error) {
     return { error: error.message.includes("PLAN_LIMIT") ? error.message.replace(/^.*PLAN_LIMIT:\s*/, "") : error.message };
   }
-  await supabase.from("chapters").insert({ project_id: data.id, user_id: user.id, position: 1, title: "Chapter 1" });
+  const { error: chapterError } = await supabase.from("chapters").insert({ project_id: data.id, user_id: user.id, position: 1, title: "Chapter 1" });
+  if (chapterError) {
+    const removed = await rollbackIncompleteProject(supabase, data.id);
+    return { error: projectCreationFailure(data.id, removed, "Creating the first chapter") };
+  }
   redirect(`/app/projects/${data.id}`);
 }
 
@@ -96,8 +119,8 @@ export async function importProject(formData: FormData): Promise<{ error?: strin
   for (let i = 0; i < rows.length; i += 50) {
     const { error: chErr } = await supabase.from("chapters").insert(rows.slice(i, i + 50));
     if (chErr) {
-      await supabase.from("projects").delete().eq("id", project.id);
-      return { error: "Import failed while saving chapters. Nothing was created; please try again." };
+      const removed = await rollbackIncompleteProject(supabase, project.id);
+      return { error: projectCreationFailure(project.id, removed, "Importing chapters") };
     }
   }
   const { autoFeaturesAllowed } = await import("@/lib/plans");
@@ -128,19 +151,22 @@ async function importBackup(text: string, userId: string, titleOverride: string)
   if (error) {
     return { error: error.message.includes("PLAN_LIMIT") ? error.message.replace(/^.*PLAN_LIMIT:\s*/, "") : error.message };
   }
-  const fail = async () => {
-    await supabase.from("projects").delete().eq("id", project.id);
-    return { error: "Import failed partway through. Nothing was created; please try again." };
+  const fail = async (step: string) => {
+    const removed = await rollbackIncompleteProject(supabase, project.id);
+    return { error: projectCreationFailure(project.id, removed, step) };
   };
   const chapterRows = book.chapters.map((c, i) => ({ ...c, position: i + 1, project_id: project.id, user_id: userId }));
   for (let i = 0; i < chapterRows.length; i += 50) {
-    if ((await supabase.from("chapters").insert(chapterRows.slice(i, i + 50))).error) return fail();
+    if ((await supabase.from("chapters").insert(chapterRows.slice(i, i + 50))).error) return fail("Importing chapters");
   }
   const entityRows = book.entities.map((e) => ({ ...e, project_id: project.id, user_id: userId }));
   for (let i = 0; i < entityRows.length; i += 100) {
-    if ((await supabase.from("entities").insert(entityRows.slice(i, i + 100))).error) return fail();
+    if ((await supabase.from("entities").insert(entityRows.slice(i, i + 100))).error) return fail("Importing World Bible entries");
   }
-  if (!chapterRows.length) await supabase.from("chapters").insert({ project_id: project.id, user_id: userId, position: 1, title: "Chapter 1" });
+  if (!chapterRows.length) {
+    const { error: chapterError } = await supabase.from("chapters").insert({ project_id: project.id, user_id: userId, position: 1, title: "Chapter 1" });
+    if (chapterError) return fail("Creating the first chapter");
+  }
   redirect(`/app/projects/${project.id}`);
 }
 
@@ -248,8 +274,16 @@ export async function createSampleProject(): Promise<{ error?: string } | void> 
   if (error) {
     return { error: error.message.includes("PLAN_LIMIT") ? error.message.replace(/^.*PLAN_LIMIT:\s*/, "") : error.message };
   }
-  await supabase.from("chapters").insert(SAMPLE.chapters.map((c, i) => ({ ...c, position: i + 1, project_id: project.id, user_id: user.id })));
-  await supabase.from("entities").insert(SAMPLE.entities.map((e) => ({ ...e, project_id: project.id, user_id: user.id })));
+  const { error: chaptersError } = await supabase.from("chapters").insert(SAMPLE.chapters.map((c, i) => ({ ...c, position: i + 1, project_id: project.id, user_id: user.id })));
+  if (chaptersError) {
+    const removed = await rollbackIncompleteProject(supabase, project.id);
+    return { error: projectCreationFailure(project.id, removed, "Creating sample chapters") };
+  }
+  const { error: entitiesError } = await supabase.from("entities").insert(SAMPLE.entities.map((e) => ({ ...e, project_id: project.id, user_id: user.id })));
+  if (entitiesError) {
+    const removed = await rollbackIncompleteProject(supabase, project.id);
+    return { error: projectCreationFailure(project.id, removed, "Creating the sample World Bible") };
+  }
   redirect(`/app/projects/${project.id}`);
 }
 
