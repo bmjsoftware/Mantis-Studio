@@ -145,11 +145,23 @@ async function importBackup(text: string, userId: string, titleOverride: string)
 }
 
 /** Move a book to the Trash. It can be restored for 30 days (see /app/trash). */
-export async function deleteProject(projectId: string) {
+export async function deleteProject(projectId: string): Promise<{ error?: string } | void> {
   const { supabase, user } = await requireUser();
   if (!user) redirect("/login");
-  await supabase.from("projects").update({ deleted_at: new Date().toISOString() }).eq("id", projectId);
+  const { data, error } = await supabase
+    .from("projects")
+    .update({ deleted_at: new Date().toISOString() })
+    .eq("id", projectId)
+    .is("deleted_at", null)
+    .select("id")
+    .maybeSingle();
+  if (error) {
+    console.error("Project trash update failed", { projectId, error });
+    return { error: "Couldn't move this book to the Trash. Please try again." };
+  }
+  if (!data) return { error: "This book could not be found or is already in the Trash. Refresh the page and try again." };
   revalidatePath("/app");
+  revalidatePath("/app/trash");
   redirect("/app?trashed=1");
 }
 
@@ -158,13 +170,22 @@ export async function restoreProject(projectId: string): Promise<{ error?: strin
   if (!user) redirect("/login");
   const profile = await getProfile(user.id, user.email);
   const plan = planFor(profile);
-  const { count } = await supabase.from("projects").select("id", { count: "exact", head: true }).is("deleted_at", null);
+  const { count, error: countError } = await supabase.from("projects").select("id", { count: "exact", head: true }).is("deleted_at", null);
+  if (countError) return { error: "Couldn't check your project limit. Please try again." };
   if ((count ?? 0) >= plan.maxProjects) {
     return { error: `The ${plan.name} plan includes ${plan.maxProjects} projects. Move one to the Trash or upgrade, then restore this one.` };
   }
-  const { error } = await supabase.from("projects").update({ deleted_at: null }).eq("id", projectId);
-  if (error) return { error: error.message };
+  const { data, error } = await supabase
+    .from("projects")
+    .update({ deleted_at: null })
+    .eq("id", projectId)
+    .not("deleted_at", "is", null)
+    .select("id")
+    .maybeSingle();
+  if (error) return { error: "Couldn't restore this book. Please try again." };
+  if (!data) return { error: "This book could not be found in the Trash. Refresh the page and try again." };
   revalidatePath("/app");
+  revalidatePath("/app/trash");
   redirect(`/app/projects/${projectId}`);
 }
 
@@ -172,9 +193,11 @@ export async function restoreProject(projectId: string): Promise<{ error?: strin
 export async function purgeProject(projectId: string): Promise<{ error?: string } | void> {
   const { supabase, user } = await requireUser();
   if (!user) redirect("/login");
-  const { error } = await supabase.from("projects").delete().eq("id", projectId).not("deleted_at", "is", null);
-  if (error) return { error: error.message };
+  const { data, error } = await supabase.from("projects").delete().eq("id", projectId).not("deleted_at", "is", null).select("id").maybeSingle();
+  if (error) return { error: "Couldn't permanently delete this book. Please try again." };
+  if (!data) return { error: "This book could not be found in the Trash. Refresh the page and try again." };
   revalidatePath("/app/trash");
+  revalidatePath("/app");
 }
 
 /** Permanently deletes the account: cancels any subscription, then removes the user (all data cascades). */
