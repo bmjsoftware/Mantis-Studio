@@ -1,11 +1,13 @@
 "use client";
 import { ArrowLeft, BookMarked, Download, Gauge, Image as ImageIcon, Library, ListTree, PenLine } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Logo from "@/components/ui/Logo";
 import { ProgressRing } from "@/components/ui/Progress";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { compact } from "@/lib/format";
+import { createClient } from "@/lib/supabase/client";
+import { AiClientError, runAi } from "./aiClient";
 import type { Chapter, Entity, EntityLink, Project } from "@/lib/types";
 import EditorTab, { markChaptersScanned } from "./EditorTab";
 import Organizer from "./Organizer";
@@ -27,6 +29,10 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
+const autoTitleAttempted = new Set<string>();
+const autoTitleInFlight = new Set<string>();
+const isUntitled = (title: string | undefined) => !title?.trim() || /^untitled( project)?$/i.test(title.trim());
+
 export interface WorkspaceProps {
   initialProject: Project;
   initialChapters: Chapter[];
@@ -42,6 +48,9 @@ export interface WorkspaceProps {
 export default function Workspace({ initialProject, initialChapters, initialEntities, initialLinks, docxExport, autoAllowed, art }: WorkspaceProps) {
   const [tab, setTab] = useState<TabId>(initialChapters.some((c) => c.word_count > 0) ? "write" : "plan");
   const [project, setProject] = useState(initialProject);
+  const projectRef = useRef(project);
+  projectRef.current = project;
+  const [titleStatus, setTitleStatus] = useState("");
   useEffect(() => {
     document.title = `${project.title || "Untitled"} — MANTIS Studio`;
   }, [project.title]);
@@ -93,6 +102,91 @@ export default function Workspace({ initialProject, initialChapters, initialEnti
     }),
     [project, entities, links],
   );
+
+  // Suggest a one-time working title for new books that still have the placeholder title.
+  // Use the normal AI allowance (including Free), and never overwrite a title or premise changed
+  // while the request is running.
+  useEffect(() => {
+    if (!isUntitled(project.title) || autoTitleAttempted.has(project.id) || autoTitleInFlight.has(project.id)) return;
+    const hasStarterMaterial = !!project.premise.trim() || !!project.outline.trim();
+    if (!hasStarterMaterial && totalWords < 120) return;
+
+    const projectId = project.id;
+    const startingTitle = project.title;
+    const premise = project.premise;
+    const genre = project.genre;
+    const outline = project.outline;
+    const sample = [
+      genre,
+      premise,
+      outline.slice(0, 2500),
+      ...[...chapters].sort((a, b) => a.position - b.position).slice(0, 3).map((chapter) => chapter.content.slice(0, 1800)),
+    ].filter(Boolean).join("\n\n").slice(0, 8500);
+
+    if (!sample.trim()) return;
+    const timer = window.setTimeout(async () => {
+      if (autoTitleAttempted.has(projectId) || autoTitleInFlight.has(projectId)) return;
+      autoTitleInFlight.add(projectId);
+      setTitleStatus("MANTIS is suggesting a working title…");
+      try {
+        const raw = await runAi({
+          action: "custom",
+          text: sample,
+          context: aiContext,
+          instruction: "Create one distinctive, memorable working title for this book. Base it only on the premise, outline and manuscript supplied; do not invent plot details. Prefer 2–6 words and never exceed 8 words. Return only the title, with no quotation marks, numbering, explanation, or alternatives.",
+        });
+        const title = raw
+          .split(/\r?\n/)[0]
+          .replace(/^\s*(?:[-*•]\s*|\d+[.)]\s*)/, "")
+          .replace(/^title\s*:\s*/i, "")
+          .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
+          .trim()
+          .split(/\s+/)
+          .slice(0, 8)
+          .join(" ")
+          .slice(0, 100);
+        if (!title || isUntitled(title)) {
+          setTitleStatus("MANTIS couldn't find a clear working title yet. Add more story detail and it can try again.");
+          return;
+        }
+
+        const latestProject = projectRef.current;
+        if (!isUntitled(latestProject.title) || latestProject.premise !== premise || latestProject.genre !== genre || latestProject.outline !== outline) {
+          setTitleStatus("");
+          return;
+        }
+        const { data, error } = await createClient()
+          .from("projects")
+          .update({ title })
+          .eq("id", projectId)
+          .eq("title", startingTitle)
+          .select("id")
+          .maybeSingle();
+        if (error) throw error;
+        if (data) {
+          setProject((prev) => (isUntitled(prev.title) ? { ...prev, title } : prev));
+          autoTitleAttempted.add(projectId);
+          setTitleStatus("Suggested working title: " + title);
+        } else {
+          autoTitleAttempted.add(projectId);
+          setTitleStatus("");
+        }
+      } catch (error) {
+        console.error("Automatic project title suggestion failed", { projectId, error });
+        autoTitleAttempted.add(projectId);
+        setTitleStatus(
+          error instanceof AiClientError && error.needsKey
+            ? "The AI allowance is used up. Add your own key in Settings to generate a working title."
+            : "MANTIS couldn't generate a title just now. You can enter one yourself in Plan.",
+        );
+      } finally {
+        autoTitleInFlight.delete(projectId);
+      }
+    }, hasStarterMaterial ? 5_000 : 20_000);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project.id, project.title, project.premise, project.genre, project.outline, totalWords]);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -167,6 +261,11 @@ export default function Workspace({ initialProject, initialChapters, initialEnti
           setEntities={setEntities}
           onClose={() => setOrganizing(false)}
         />
+      )}
+      {titleStatus && (
+        <div className="mx-auto w-full max-w-6xl px-4 pt-3 text-xs text-muted sm:px-6" role="status" aria-live="polite">
+          {titleStatus}
+        </div>
       )}
       <div className="flex-1">
         {tab === "plan" && (
