@@ -28,7 +28,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { createClient } from "@/lib/supabase/client";
 import { countWords, type Chapter, type Entity, type EntityCategory, type Project } from "@/lib/types";
 import { AiClientError, runAi, streamAi } from "./aiClient";
-import { SaveBadge, useAutosave } from "./autosave";
+import { SaveBadge, useAutosave, type SaveState } from "./autosave";
 import ChangesView from "./ChangesView";
 import FindReplace from "./FindReplace";
 import VersionHistory from "./VersionHistory";
@@ -55,6 +55,7 @@ export default function EditorTab({ project, chapters, setChapters, entities, se
   const [activeId, setActiveId] = useState(chapters[0]?.id ?? null);
   const active = chapters.find((c) => c.id === activeId) ?? null;
   const [findOpen, setFindOpen] = useState(false);
+  const [activeSaveState, setActiveSaveState] = useState<SaveState>("saved");
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -172,7 +173,7 @@ export default function EditorTab({ project, chapters, setChapters, entities, se
         </ol>
       </aside>
 
-      {findOpen && <FindReplace chapters={chapters} activeId={activeId} userId={project.user_id} setChapters={setChapters} entities={entities} setEntities={setEntities} onClose={() => setFindOpen(false)} />}
+      {findOpen && <FindReplace chapters={chapters} activeId={activeId} userId={project.user_id} setChapters={setChapters} entities={entities} setEntities={setEntities} canApply={activeSaveState === "saved"} onClose={() => setFindOpen(false)} />}
 
       {active ? (
         <ChapterEditor
@@ -187,6 +188,7 @@ export default function EditorTab({ project, chapters, setChapters, entities, se
           setProject={setProject}
           autoAllowed={autoAllowed}
           aiContext={{ ...aiContext, chapterTitle: active.title, previousSummaries }}
+          onSaveState={setActiveSaveState}
         />
       ) : (
         <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 p-10 text-center lg:col-span-2">
@@ -227,6 +229,7 @@ function ChapterEditor({
   aiContext,
   focus,
   setFocus,
+  onSaveState,
 }: {
   chapter: Chapter;
   patchLocal: (p: Partial<Chapter>) => void;
@@ -238,6 +241,7 @@ function ChapterEditor({
   aiContext: object;
   focus: boolean;
   setFocus: (f: boolean) => void;
+  onSaveState: (state: SaveState) => void;
 }) {
   const supabase = createClient();
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -294,6 +298,7 @@ function ChapterEditor({
     }
     if (!error) {
       lastKnown.current = now;
+      patchLocal({ updated_at: now });
       try {
         localStorage.removeItem(`mantis-unsaved-${chapter.id}`);
       } catch {}
@@ -306,6 +311,10 @@ function ChapterEditor({
     }
     return { error };
   });
+
+  useEffect(() => {
+    onSaveState(state);
+  }, [state, onSaveState]);
 
   // --- Two tabs or devices ---
   const lastKnown = useRef(chapter.updated_at);
