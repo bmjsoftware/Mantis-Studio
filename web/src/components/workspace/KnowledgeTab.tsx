@@ -81,26 +81,52 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
   }
 
   async function remove(d: KnowledgeDoc) {
-    const ok = await confirm({ title: `Delete “${d.title}”?`, body: "It will be removed from your Knowledge Base for every book that uses it.", confirmLabel: "Delete", danger: true });
+    const ok = await confirm({ title: `Delete "${d.title}"?`, body: "It will be removed from your Knowledge Base for every book that uses it.", confirmLabel: "Delete", danger: true });
     if (!ok) return;
-    const res = await deleteKnowledgeDoc(d.id);
-    if (!res.error) setDocs((list) => (list ?? []).filter((x) => x.id !== d.id));
+    setMsg(null);
+    try {
+      const res = await deleteKnowledgeDoc(d.id);
+      if (res.error) {
+        setMsg({ ok: false, text: res.error });
+        return;
+      }
+      setDocs((list) => (list ?? []).filter((x) => x.id !== d.id));
+      setMsg({ ok: true, text: "Deleted " + d.title + "." });
+    } catch (e) {
+      console.error("Knowledge document delete failed", e);
+      setMsg({ ok: false, text: "Could not delete this document. Please check your connection and retry." });
+    }
   }
+
 
   async function toggleDoc(d: KnowledgeDoc) {
     if (open === d.id) return setOpen(null);
     setOpen(d.id);
-    if (!passages[d.id]) {
-      const { data } = await supabase.from("knowledge_chunks").select("content").eq("doc_id", d.id).order("position").limit(40);
+    if (passages[d.id]) return;
+    setMsg(null);
+    try {
+      const { data, error } = await supabase.from("knowledge_chunks").select("content").eq("doc_id", d.id).order("position").limit(40);
+      if (error) {
+        setPassages((p) => ({ ...p, [d.id]: [] }));
+        setMsg({ ok: false, text: "Could not load " + d.title + ". Close it and try again." });
+        return;
+      }
       setPassages((p) => ({ ...p, [d.id]: (data ?? []).map((r) => r.content as string) }));
+    } catch (e) {
+      console.error("Knowledge document preview failed", e);
+      setPassages((p) => ({ ...p, [d.id]: [] }));
+      setMsg({ ok: false, text: "Could not load " + d.title + ". Check your connection and retry." });
     }
   }
 
+
   async function sendTo(field: "style_guide" | "canon_rules", text: string) {
     const current = (project[field] ?? "").trim();
-    await saveProject({ [field]: current ? `${current}\n${text}` : text } as Partial<Project>);
-    setMsg({ ok: true, text: field === "style_guide" ? "Added to the style guide (Plan tab)." : "Added to the canon rules (Plan tab)." });
+    const merged = current ? current + "\n" + text : text;
+    const saved = await saveProject({ [field]: merged } as Partial<Project>);
+    if (saved) setMsg({ ok: true, text: field === "style_guide" ? "Added to the style guide (Plan tab)." : "Added to the canon rules (Plan tab)." });
   }
+
 
   const toggleLens = (name: string) => {
     const next = chosen.includes(name) ? chosen.filter((n) => n !== name) : [...chosen, name].slice(-3);
