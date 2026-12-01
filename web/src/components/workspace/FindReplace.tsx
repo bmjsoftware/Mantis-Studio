@@ -17,6 +17,7 @@ export default function FindReplace({
   setChapters,
   entities,
   setEntities,
+  canApply,
   onClose,
 }: {
   chapters: Chapter[];
@@ -25,6 +26,7 @@ export default function FindReplace({
   setChapters: React.Dispatch<React.SetStateAction<Chapter[]>>;
   entities: Entity[];
   setEntities: React.Dispatch<React.SetStateAction<Entity[]>>;
+  canApply: boolean;
   onClose: () => void;
 }) {
   const supabase = createClient();
@@ -60,7 +62,7 @@ export default function FindReplace({
   const worldHits = pattern ? entities.filter((e) => test(e.name) || e.aliases.some(test) || test(e.description)) : [];
 
   async function apply() {
-    if (!pattern || (!hits.length && !(inWorld && worldHits.length)) || busy) return;
+    if (!pattern || (!hits.length && !(inWorld && worldHits.length)) || busy || !canApply) return;
     setBusy(true);
     setDone("");
 
@@ -199,12 +201,13 @@ export default function FindReplace({
               {total ? `${total} ${total === 1 ? "match" : "matches"} in ${hits.map((h) => h.c.title || "Untitled").slice(0, 5).join(", ")}${hits.length > 5 ? ` and ${hits.length - 5} more` : ""}.` : worldHits.length ? "Not in any chapter." : "No matches."}
             </p>
           )}
+          {!canApply && <p className="text-xs text-muted" role="status">Save or resolve the current chapter's pending changes before replacing text across the book.</p>}
           {done && <p className="rounded-lg border border-accent/30 bg-accent-soft px-3 py-2 text-sm text-accent">{done}</p>}
           <div className="flex justify-end gap-2">
             <button onClick={onClose} className="btn-ghost">
               {done ? "Close" : "Cancel"}
             </button>
-            <button onClick={apply} disabled={(!total && !(inWorld && worldHits.length)) || busy} className="btn-primary">
+            <button onClick={apply} disabled={(!total && !(inWorld && worldHits.length)) || busy || !canApply} className="btn-primary">
               {busy ? "Replacing…" : `Replace ${total || ""}`.trim()}
             </button>
           </div>
