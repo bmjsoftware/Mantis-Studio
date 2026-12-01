@@ -213,6 +213,9 @@ export function markChaptersScanned(chapters: Chapter[]) {
 }
 /** Projects whose empty planning fields were already auto-filled this session. */
 const autoFilled = new Set<string>();
+/** Prevent duplicate automatic working-title suggestions within this browser session. */
+const autoTitledProjects = new Set<string>();
+const autoTitlingProjects = new Set<string>();
 /** Set when the monthly AI allowance runs out, so automatic updates stop retrying this session. */
 const autoPaused = { value: false };
 
@@ -409,6 +412,61 @@ function ChapterEditor({
   const [question, setQuestion] = useState("");
   const [qa, setQa] = useState<{ q: string; a: string }[]>([]);
 
+  /**
+   * Give a brand-new book a working title after the writer has begun drafting.
+   * This is a normal AI request (not a paid-only automatic World Bible operation), so the
+   * included monthly allowance works too. The database update only succeeds if the title
+   * is still the original placeholder, preserving anything the writer entered elsewhere.
+   */
+  async function autoSuggestTitle() {
+    const p = projectRef.current;
+    const titleBlank = !(p.title ?? "").trim() || /^untitled( project)?$/i.test(p.title.trim());
+    const sample = [p.genre, p.premise, latest.current.content.slice(0, 4000)].filter(Boolean).join("\\n\\n");
+    if (!titleBlank || !sample.trim() || autoTitledProjects.has(p.id) || autoTitlingProjects.has(p.id)) return;
+
+    autoTitlingProjects.add(p.id);
+    try {
+      const raw = await runAi({
+        action: "custom",
+        text: sample,
+        context: aiContext,
+        instruction: "Create one distinctive, memorable working title for this book. Base it only on the premise and manuscript supplied; do not invent plot details. Prefer 2–6 words and never exceed 8 words. Return only the title, with no quotation marks, numbering, explanation, or alternatives.",
+      });
+      const title = raw
+        .split(/\\r?\\n/)[0]
+        .replace(/^\\s*(?:[-*•]\\s*|\\d+[.)]\\s*)/, "")
+        .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
+        .trim()
+        .slice(0, 100);
+      if (!title || /^untitled( project)?$/i.test(title)) return;
+
+      const current = projectRef.current;
+      const stillBlank = !(current.title ?? "").trim() || /^untitled( project)?$/i.test(current.title.trim());
+      if (!stillBlank) return;
+
+      const { data, error } = await supabase
+        .from("projects")
+        .update({ title })
+        .eq("id", p.id)
+        .eq("title", p.title)
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (data) {
+        setProject((prev) => ((!(prev.title ?? "").trim() || /^untitled( project)?$/i.test(prev.title.trim())) ? { ...prev, title } : prev));
+        autoTitledProjects.add(p.id);
+      } else {
+        // Another tab or the writer changed the title first. Do not overwrite it.
+        autoTitledProjects.add(p.id);
+      }
+    } catch (e) {
+      console.error("Automatic working-title suggestion failed", { projectId: p.id, error: e });
+      // A later writing pause can retry; failed/empty responses aren't marked as complete.
+    } finally {
+      autoTitlingProjects.delete(p.id);
+    }
+  }
+
   // Let the manuscript grow like a page instead of scrolling inside a box.
   useLayoutEffect(() => {
     const el = textRef.current;
@@ -423,6 +481,17 @@ function ChapterEditor({
     patchLocal(patch);
     schedule(patch);
   }
+
+  // A single low-cost title suggestion is available on every plan once the writer has
+  // drafted enough text. Wait until autosave is confirmed and the writer pauses.
+  useEffect(() => {
+    const titleBlank = !(project.title ?? "").trim() || /^untitled( project)?$/i.test(project.title.trim());
+    if (!titleBlank || chapter.word_count < 120 || state !== "saved") return;
+    if (autoTitledProjects.has(project.id) || autoTitlingProjects.has(project.id)) return;
+    const timer = setTimeout(() => void autoSuggestTitle(), 20_000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapter.word_count, project.id, project.title, state]);
 
   // --- Automatic World Bible (original MANTIS "scan on save") ---
   // When the writer pauses after adding ~150 words, MANTIS reads the chapter and updates the World Bible,
