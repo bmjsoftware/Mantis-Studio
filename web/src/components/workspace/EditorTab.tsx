@@ -340,6 +340,10 @@ function ChapterEditor({
       await snapshot(c.title, c.content, c.word_count, "This tab's version (replaced)");
       const { data, error } = await supabase.from("chapters").select("title, content, word_count, summary, updated_at").eq("id", chapter.id).single();
       if (error || !data) throw new Error("Couldn't load the latest saved chapter version.");
+      if (latest.current.content !== c.content || latest.current.title !== c.title) {
+        setErr("The chapter changed while saving its recovery copy. Nothing was discarded; please retry.");
+        return;
+      }
       resolve("discard");
       lastKnown.current = data.updated_at;
       loggedWords.current = data.word_count;
