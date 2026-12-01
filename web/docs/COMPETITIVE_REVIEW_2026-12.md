@@ -13,7 +13,7 @@ The product is already broader than a basic editor. The largest gaps against est
 1. **Visual scene planning:** no scene-level cards, drag-and-drop corkboard, plotline lanes, or timeline/POV matrix comparable to Scrivener, Plottr, and Novelcrafter.
 2. **Editorial tools:** no dedicated grammar/style report suite or structured developmental reports at ProWritingAid's depth.
 3. **Collaboration:** no live co-author/editor workflow, comments, track changes, or shareable read-only proofing links comparable to Reedsy and Dabble.
-4. **Offline and device resilience:** the hosted web app is not an offline-first editor with local sync comparable to Dabble or Scrivener.
+4. **Offline and device resilience:** the hosted web app is not an offline-first editor with local sync comparable to Dabble or Scrivener. Dabble's official docs say it saves locally first and syncs on reconnect; this is a meaningful trust and continuity advantage.
 5. **Publishing output:** the web exporter has DOCX and EPUB, but no print-ready PDF/typesetting workflow comparable to Reedsy or Scrivener.
 
 Do not rush all five into the current codebase. Scene planning, collaboration, and offline sync require architecture and migration work. Prioritize data integrity, safe revisions, project portability, then a carefully scoped visual planning experience.
@@ -23,12 +23,28 @@ Do not rush all five into the current codebase. Scene planning, collaboration, a
 | Product | Strongest public strengths | MANTIS comparison |
 |---|---|---|
 | **Novelcrafter** | Codex/story bible, automatic mentions, custom metadata, character progressions, scene labels, revision history, custom AI connections/prompts, chat and review tools. Published plans shown at $4/$8/$14/$20 per month. | MANTIS has a World Bible, relationship mapping, mention tracking, knowledge context, automatic canon scan, and chapter history. It is less granular at scene level and lacks Codex progression timelines, scene labels, and a similarly broad prompt-construction system. |
-| **Sudowrite** | AI-first writing workflow: Story Bible, Canvas, First Draft, rewrite/describe/brainstorm, story-aware chat, Feedback, grammar/spelling, project-wide Find & Replace. Listed plan figures are $10/$22/$44 per month on the public pricing page (with credits; not directly comparable to MANTIS tokens). | MANTIS already offers AI drafting/rewrite/brainstorming, a World Bible, project-wide Find & Replace, and AI critique. Its opportunity is safer, more reviewable AI edits and better visual planning—not copying a separate AI canvas without validating the workflow. |
+| **Sudowrite** | AI-first writing workflow: Story Bible, structured Scenes, Canvas, First Draft, rewrite/describe/brainstorm, story-aware chat, Feedback comments, spelling/grammar, and project-wide Find & Replace. Current published pricing is $10/$22/$44 monthly when billed annually, or $19/$29/$59 month-to-month; credits are not directly comparable to MANTIS tokens. | MANTIS already offers AI drafting/rewrite/brainstorming, a World Bible, project-wide Find & Replace, and AI critique. Its opportunity is safer, more reviewable AI edits and more structured scene planning—not copying a separate AI canvas without validating the workflow. |
 | **Scrivener** | Deep manuscript organization, corkboard/index cards, outliner, flexible split views, snapshots with compare, automatic backups, and export to many formats including PDF and EPUB. Standard desktop licence is a one-time purchase per platform/version. | MANTIS has autosave, chapter history, rewrite diffs, outline, and EPUB/DOCX/Markdown/TXT/JSON export. It lacks true corkboard/outliner metadata views, flexible multi-document panes, and print-ready PDF output. |
-| **Dabble** | Plot Grid, plot lines/points/labels, character profiles, story notebook, focus mode, goals/stats, offline writing, cloud sync, versioning, co-authoring, and revision tools. Public pricing page listed $19/$29/$49 monthly plans at review time. | MANTIS has focus mode, goals/insights, World Bible and chapter history. It lacks offline writing and collaboration, and could offer a clearer visual scene/plot grid. |
-| **Plottr** | Dedicated visual timelines, scene cards/stacks, plotlines, scene attributes, templates and series planning. Pro listing showed $9.99/month (promotional prices can vary). | MANTIS's Plan tab is an outline-first workflow. A visual planning board is the most obvious feature gap, but would require a scene data model and a safe migration/import/export design. |
-| **Reedsy Studio** | Free core writing and formatting; planning boards, real-time collaboration, comments/track changes, preview sharing, EPUB and print-ready PDF. Paid add-ons expand outlining and statistics. | MANTIS has AI and canon depth beyond a plain editor, plus a full backup and EPUB export. Reedsy is stronger at collaboration and print-ready output. |
+| **Dabble** | Plot Grid, story notebook, character profiles, focus mode, goals/stats, offline-first local saving with cloud sync, real-time co-authoring, role-based sharing, comments, tracked suggestions, review copies, and version history. Its Writer plan is listed at $19/month; higher plans add editing/review tools. | MANTIS has focus mode, goals/insights, World Bible and chapter history. It lacks offline-first local sync and collaboration; these are material gaps, not minor polish. |
+| **Plottr** | Dedicated visual timelines, drag-and-drop scene cards/stacks, plotlines, scene attributes, custom filters, templates, and series planning. Plottr Pro is listed at $9.99/month; the desktop tier is a local-file product, while the pricing comparison marks offline use for Pro as coming soon. | MANTIS's Plan tab is an outline-first workflow. A visual planning board is the most obvious feature gap; MANTIS PR #15 proposes a read-only chapter board, but true drag-and-drop scene/plotline planning still needs a scene data model and safe migration/import/export design. |
+| **Reedsy Studio** | Core writing and EPUB/print-ready PDF export are free; includes one basic board, public read-only previews, real-time collaboration, comments, and track changes. Paid add-ons unlock more board/outlining capacity and advanced stats/history. | MANTIS has AI and canon depth beyond a plain editor, plus a full backup and EPUB export. Reedsy is stronger at collaboration, flexible boards, and print-ready PDF output. |
 | **ProWritingAid** | Dedicated line editing and manuscript critique: grammar, style, readability, repetition, sentence length, dialogue, pacing, plot/character analysis, manuscript analysis, and virtual beta reader. | MANTIS's Insights and AI review are useful but are not equivalent to a specialist editorial report suite. Be precise in marketing and avoid saying MANTIS replaces a human editor or a dedicated proofreader. |
+
+## Improvements already in review (not yet merged)
+
+These are open proposals, not released capabilities:
+
+- [PR #8](https://github.com/bmjsoftware/Mantis-Studio/pull/8): safer project creation and import rollback.
+- [PR #9](https://github.com/bmjsoftware/Mantis-Studio/pull/9): Book Art persistence feedback and safer metadata saves.
+- [PR #10](https://github.com/bmjsoftware/Mantis-Studio/pull/10): AI usage callback on interrupted streams.
+- [PR #11](https://github.com/bmjsoftware/Mantis-Studio/pull/11): concurrency-safe whole-book replacement.
+- [PR #13](https://github.com/bmjsoftware/Mantis-Studio/pull/13): verified Trash/restore/purge operations.
+- [PR #14](https://github.com/bmjsoftware/Mantis-Studio/pull/14): require successful recovery snapshots before risky editor changes.
+- [PR #15](https://github.com/bmjsoftware/Mantis-Studio/pull/15): read-only visual chapter board, derived from the existing outline.
+- [PR #16](https://github.com/bmjsoftware/Mantis-Studio/pull/16): verified World Bible, relationship and Knowledge Base writes.
+- [PR #17](https://github.com/bmjsoftware/Mantis-Studio/pull/17): automatic, non-destructive working-title suggestions for new projects.
+
+Do not count these as shipped features until they are merged, tested and deployed.
 
 ## MANTIS strengths verified in source
 
@@ -69,7 +85,7 @@ MANTIS's current source configuration lists:
 
 Source: `web/src/lib/plans.ts`. These are app-configured displayed prices, not a guarantee of third-party provider cost or future pricing.
 
-This puts MANTIS in a competitive price position against Novelcrafter and Dabble while including model usage on paid plans. Do not compare Sudowrite's credits to MANTIS tokens as though the units had equal provider/model cost; they do not.
+MANTIS is priced below Sudowrite's month-to-month plans and Dabble's Writer plan, while including a limited AI allowance on Free and more included usage on Studio. Novelcrafter starts below MANTIS Pro but is BYOK-only for its paid AI features; Reedsy's core writing/formatting tier is free, and Plottr has a one-time desktop option. MANTIS should compete on its combined AI + canon + research workflow, not claim to be the lowest-priced writing app. Do not compare Sudowrite credits to MANTIS tokens as though the units had equal provider/model cost; they do not.
 
 ## Prioritized recommendations
 
@@ -107,16 +123,22 @@ This puts MANTIS in a competitive price position against Novelcrafter and Dabble
 - [Novelcrafter pricing](https://www.novelcrafter.com/pricing)
 - [Novelcrafter feature overview](https://www.novelcrafter.com/features)
 - [Novelcrafter Codex](https://www.novelcrafter.com/features/codex)
-- [Sudowrite pricing](https://sudowrite.com/pricing-concierge)
+- [Sudowrite plan prices and billing frequency](https://feedback.sudowrite.com/help/articles/2690807-what-plans-are-available)
 - [Sudowrite feature list](https://feedback.sudowrite.com/en/help/collections/5442133-features)
+- [Sudowrite structured Scenes](https://docs.sudowrite.com/getting-started/dQph1snuwbfMWG9wRjsNug/features/dq7YUMNy5ZMvKUJiRAisyT)
+- [Sudowrite Feedback](https://sudowrite.com/features/feedback)
 - [Sudowrite Story Bible](https://docs.sudowrite.com/using-sudowrite/1ow1qkGqof9rtcyGnrWUBS/what-is-story-bible/jmWepHcQdJetNrE991fjJC)
 - [Scrivener overview](https://www.literatureandlatte.com/scrivener/overview)
 - [Scrivener licensing](https://www.literatureandlatte.com/how-our-licensing-works)
 - [Dabble features](https://www.dabblewriter.com/features)
 - [Dabble pricing](https://www.dabblewriter.com/pricing)
+- [Dabble offline-first saving](https://www.dabblewriter.com/docs/apps-sync-offline/how-sync-works)
+- [Dabble collaboration, comments and tracked suggestions](https://www.dabblewriter.com/docs/reference/whats-new-in-3)
 - [Plottr features](https://plottr.com/features/)
-- [Plottr pricing](https://plottr.com/pricing/)
+- [Plottr pricing and offline/cloud distinctions](https://plottr.com/pricing/)
+- [Plottr visual scene cards and plotlines](https://plottr.com/features/)
+- [Plottr Timeline details](https://docs.plottr.com/article/54-timeline-overview)
 - [Reedsy Studio](https://reedsy.com/studio/)
-- [Reedsy Studio pricing](https://reedsy.com/studio/pricing/)
+- [Reedsy Studio pricing and free-tier limits](https://reedsy.com/studio/pricing/)
 - [ProWritingAid features](https://prowritingaid.com/features)
 - [ProWritingAid Manuscript Analysis](https://prowritingaid.com/features/manuscript-analysis)
