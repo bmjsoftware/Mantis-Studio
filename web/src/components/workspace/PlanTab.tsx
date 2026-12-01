@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, Feather, ListPlus, ListTree, Loader2, ScrollText, ShieldAlert, SlidersHorizontal, Sparkles, Trash2, type LucideIcon } from "lucide-react";
+import { BookOpen, Feather, LayoutGrid, ListPlus, ListTree, Loader2, Rows3, ScrollText, ShieldAlert, SlidersHorizontal, Sparkles, Trash2, type LucideIcon } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { deleteProject } from "@/app/app/actions";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -92,6 +92,7 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
   const [aiBusy, setAiBusy] = useState(false);
   const [aiErr, setAiErr] = useState("");
   const [chapterCount, setChapterCount] = useState(20);
+  const [outlineView, setOutlineView] = useState<"text" | "board">("text");
 
   // Outline revision (original MANTIS "Revision Tools"): reviewed before it's applied, with undo.
   const [reviseStyle, setReviseStyle] = useState("Raise the stakes");
@@ -228,6 +229,26 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
   const existingTitles = new Set(chapters.map((c) => c.title.toLowerCase()));
   const newFromOutline = parsed.filter((p) => !existingTitles.has(p.title.toLowerCase()));
 
+  // Read-only planning board derived from the existing outline and chapters. It deliberately
+  // doesn't create a second data model or silently reorder the manuscript.
+  const usedBoardIds = new Set<string>();
+  const boardItems = parsed.map((item, index) => {
+    const chapter = chapters.find((c) => !usedBoardIds.has(c.id) && c.title.trim().toLowerCase() === item.title.trim().toLowerCase()) ?? null;
+    if (chapter) usedBoardIds.add(chapter.id);
+    return { id: chapter?.id ?? `outline-${index}`, number: index + 1, title: item.title, beat: item.beat || chapter?.summary || "", chapter };
+  });
+  for (const chapter of [...chapters].sort((a, b) => a.position - b.position)) {
+    if (!usedBoardIds.has(chapter.id)) {
+      boardItems.push({
+        id: chapter.id,
+        number: boardItems.length + 1,
+        title: chapter.title || "Untitled chapter",
+        beat: chapter.summary || chapter.content.slice(0, 220),
+        chapter,
+      });
+    }
+  }
+
   async function createChaptersFromOutline() {
     setCreating(true);
     const base = chapters.length ? Math.max(...chapters.map((c) => c.position)) : 0;
@@ -352,7 +373,15 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
             title="Outline"
             hint="One line per chapter, like “Chapter 1: Title — what happens”, so MANTIS can turn it into chapters."
             action={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center rounded-lg border border-line p-0.5" role="group" aria-label="Outline view">
+                  <button type="button" onClick={() => setOutlineView("text")} aria-pressed={outlineView === "text"} className={`flex items-center gap-1 rounded-md px-2 py-1.5 text-xs ${outlineView === "text" ? "bg-panel-3 text-text" : "text-muted hover:text-text"}`}>
+                    <Rows3 size={13} /> Text
+                  </button>
+                  <button type="button" onClick={() => setOutlineView("board")} aria-pressed={outlineView === "board"} className={`flex items-center gap-1 rounded-md px-2 py-1.5 text-xs ${outlineView === "board" ? "bg-panel-3 text-text" : "text-muted hover:text-text"}`}>
+                    <LayoutGrid size={13} /> Board
+                  </button>
+                </div>
                 <label className="flex items-center gap-2 text-xs text-muted">
                   Chapters
                   <input
@@ -424,13 +453,46 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
                 <ChangesView before={project.outline} after={pendingOutline} className="max-h-[50vh] overflow-y-auto px-3 py-3" />
               </div>
             )}
-            <textarea
-              rows={18}
-              className="input font-mono text-[13px] leading-relaxed"
-              value={project.outline}
-              onChange={(e) => set("outline", e.target.value)}
-              placeholder={"Chapter 1: The Letter — Mara finds her mother’s unsent letter…\nChapter 2: …"}
-            />
+            {outlineView === "text" ? (
+              <textarea
+                rows={18}
+                className="input font-mono text-[13px] leading-relaxed"
+                value={project.outline}
+                onChange={(e) => set("outline", e.target.value)}
+                placeholder={"Chapter 1: The Letter — Mara finds her mother’s unsent letter…\nChapter 2: …"}
+              />
+            ) : (
+              <div>
+                <p className="mb-3 text-xs text-muted">A visual overview of planned chapters and saved drafts. This board is read-only; change the outline in Text view and reorder chapters in Write.</p>
+                {boardItems.length ? (
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {boardItems.map((item) => (
+                      <article key={item.id} className="rounded-xl border border-line bg-panel p-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold tracking-wide text-muted">CHAPTER {item.number}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] ${item.chapter ? "bg-accent-soft text-accent" : "bg-panel-3 text-muted"}`}>
+                            {item.chapter ? "In manuscript" : "Planned"}
+                          </span>
+                        </div>
+                        <h3 className="mt-2 font-serif text-base font-semibold">{item.title}</h3>
+                        <p className="mt-2 min-h-16 text-sm leading-relaxed text-muted">
+                          {item.beat || "No chapter beat yet. Add a one-line summary in the outline or Plan details."}
+                        </p>
+                        {item.chapter && (
+                          <p className="mt-3 border-t border-line pt-2 text-xs text-muted">
+                            {item.chapter.word_count.toLocaleString()} words
+                          </p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-line px-5 py-10 text-center text-sm text-muted">
+                    Add chapter beats in Text view or create a chapter to start your board.
+                  </div>
+                )}
+              </div>
+            )}
             {parsed.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel-2 px-4 py-3">
                 <p className="text-sm text-muted">
