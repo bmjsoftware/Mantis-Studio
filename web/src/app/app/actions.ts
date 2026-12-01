@@ -11,9 +11,9 @@ type UserSupabase = Awaited<ReturnType<typeof requireUser>>["supabase"];
 
 /** Remove a project whose required child rows could not be saved. */
 async function rollbackIncompleteProject(supabase: UserSupabase, projectId: string): Promise<boolean> {
-  const { error } = await supabase.from("projects").delete().eq("id", projectId);
-  if (error) {
-    console.error("Failed to roll back incomplete MANTIS project", { projectId, error });
+  const { data, error } = await supabase.from("projects").delete().eq("id", projectId).select("id").maybeSingle();
+  if (error || !data) {
+    console.error("Failed to roll back incomplete MANTIS project", { projectId, error: error ?? "Project row was not deleted." });
     return false;
   }
   return true;
