@@ -312,6 +312,35 @@ export async function streamModel(opts: ModelOpts, onDone: (tokens: number, text
   let buffer = "";
   let full = "";
   let tokens = 0;
+  let finalized = false;
+
+  // A disconnected or failed stream can still have incurred provider usage. Finalize once on
+  // every exit path, using provider usage when available and a conservative text estimate otherwise.
+  const finalize = async () => {
+    if (finalized) return;
+    finalized = true;
+    await onDone(tokens || estimateTokens(opts.messages, full), full);
+  };
+
+  const parseLines = (lines: string[]) => {
+    let out = "";
+    for (const line of lines) {
+      const l = line.trim();
+      if (!l.startsWith("data:")) continue;
+      const payload = l.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      try {
+        const chunk = JSON.parse(payload);
+        const delta: string = chunk.choices?.[0]?.delta?.content ?? "";
+        if (delta) out += delta;
+        const usage = chunk.usage ?? chunk.x_groq?.usage;
+        if (usage?.total_tokens) tokens = usage.total_tokens;
+      } catch {
+        // Ignore keep-alives and partial lines.
+      }
+    }
+    return out;
+  };
 
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -319,29 +348,21 @@ export async function streamModel(opts: ModelOpts, onDone: (tokens: number, text
         for (;;) {
           const { value, done } = await reader.read();
           if (done) {
-            await onDone(tokens || estimateTokens(opts.messages, full), full);
+            // Process the final unterminated SSE line and flush any buffered UTF-8 bytes.
+            buffer += decoder.decode();
+            const finalOut = parseLines(buffer.split("\n"));
+            if (finalOut) {
+              full += finalOut;
+              controller.enqueue(encoder.encode(finalOut));
+            }
+            await finalize();
             controller.close();
             return;
           }
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split("\n");
           buffer = lines.pop() ?? "";
-          let out = "";
-          for (const line of lines) {
-            const l = line.trim();
-            if (!l.startsWith("data:")) continue;
-            const payload = l.slice(5).trim();
-            if (!payload || payload === "[DONE]") continue;
-            try {
-              const chunk = JSON.parse(payload);
-              const delta: string = chunk.choices?.[0]?.delta?.content ?? "";
-              if (delta) out += delta;
-              const usage = chunk.usage ?? chunk.x_groq?.usage;
-              if (usage?.total_tokens) tokens = usage.total_tokens;
-            } catch {
-              // Ignore keep-alives and partial lines.
-            }
-          }
+          const out = parseLines(lines);
           if (out) {
             full += out;
             controller.enqueue(encoder.encode(out));
@@ -350,11 +371,20 @@ export async function streamModel(opts: ModelOpts, onDone: (tokens: number, text
         }
       } catch (e) {
         console.error("AI stream failed", e);
+        try {
+          await finalize();
+        } catch (usageError) {
+          console.error("Failed to finalize AI stream usage", usageError);
+        }
         controller.error(e);
       }
     },
-    cancel() {
-      void reader.cancel();
+    async cancel(reason) {
+      try {
+        await reader.cancel(reason);
+      } finally {
+        await finalize();
+      }
     },
   });
 }
