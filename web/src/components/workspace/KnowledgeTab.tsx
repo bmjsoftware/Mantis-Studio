@@ -107,14 +107,12 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
     try {
       const { data, error } = await supabase.from("knowledge_chunks").select("content").eq("doc_id", d.id).order("position").limit(40);
       if (error) {
-        setPassages((p) => ({ ...p, [d.id]: [] }));
         setMsg({ ok: false, text: "Could not load " + d.title + ". Close it and try again." });
         return;
       }
       setPassages((p) => ({ ...p, [d.id]: (data ?? []).map((r) => r.content as string) }));
     } catch (e) {
       console.error("Knowledge document preview failed", e);
-      setPassages((p) => ({ ...p, [d.id]: [] }));
       setMsg({ ok: false, text: "Could not load " + d.title + ". Check your connection and retry." });
     }
   }
