@@ -70,7 +70,13 @@ export default function ArtTab({
       .select("id, kind, chapter_id, prompt, seed, width, height, caption")
       .eq("project_id", project.id)
       .order("created_at")
-      .then(({ data }) => setImages((data ?? []) as BookImage[]));
+      .then(({ data, error }) => {
+        if (error) {
+          setErr("Couldn't load saved artwork. Refresh the page to try again.");
+          return;
+        }
+        setImages((data ?? []) as BookImage[]);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
 
@@ -99,10 +105,26 @@ export default function ArtTab({
       .select("id, kind, chapter_id, prompt, seed, width, height, caption")
       .single();
     if (error || !data) return setErr(error?.message ?? "Couldn't save that cover.");
+    const { data: selected, error: selectError } = await supabase
+      .from("projects")
+      .update({ cover_id: data.id })
+      .eq("id", project.id)
+      .select("id")
+      .maybeSingle();
+    if (selectError || !selected) {
+      const { data: removed, error: removeError } = await supabase.from("book_images").delete().eq("id", data.id).select("id").maybeSingle();
+      if (removeError || !removed) {
+        setImages((list) => [...list, data as BookImage]);
+        setErr("The cover was created but couldn't be selected or cleaned up. Refresh the page and contact support with image ID " + data.id + ".");
+      } else {
+        setErr("Couldn't select that cover. The unused image record was removed; please try again.");
+      }
+      return;
+    }
     setImages((list) => [...list, data as BookImage]);
-    await supabase.from("projects").update({ cover_id: data.id }).eq("id", project.id);
     setProject((p) => ({ ...p, cover_id: data.id }));
     setCandidates([]);
+    setErr("");
   }
 
   function updateStyle(patch: Partial<CoverStyle>) {
@@ -164,10 +186,11 @@ export default function ArtTab({
       const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.92));
       if (!blob) throw new Error();
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
+      const objectUrl = URL.createObjectURL(blob);
+      a.href = objectUrl;
       a.download = `${project.title.replace(/[^\w\- ]+/g, "").trim() || "cover"}-cover-1600x2560.jpg`;
       a.click();
-      URL.revokeObjectURL(a.href);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     } catch {
       setErr("Couldn't build the cover file. Wait for the artwork to finish loading, then try again.");
     }
@@ -206,18 +229,33 @@ export default function ArtTab({
 
   async function redraw(img: BookImage) {
     const s = seed();
-    const { error } = await supabase.from("book_images").update({ seed: s }).eq("id", img.id);
-    if (!error) setImages((list) => list.map((i) => (i.id === img.id ? { ...i, seed: s } : i)));
+    const { data, error } = await supabase.from("book_images").update({ seed: s }).eq("id", img.id).select("id").maybeSingle();
+    if (error || !data) {
+      setErr("Couldn't redraw this illustration. Please try again.");
+      return;
+    }
+    setImages((list) => list.map((i) => (i.id === img.id ? { ...i, seed: s } : i)));
+    setErr("");
   }
 
   async function remove(img: BookImage) {
-    const { error } = await supabase.from("book_images").delete().eq("id", img.id);
-    if (!error) setImages((list) => list.filter((i) => i.id !== img.id));
+    const { data, error } = await supabase.from("book_images").delete().eq("id", img.id).select("id").maybeSingle();
+    if (error || !data) {
+      setErr("Couldn't delete this illustration. Please try again.");
+      return;
+    }
+    setImages((list) => list.filter((i) => i.id !== img.id));
+    setErr("");
   }
 
   async function saveCaption(img: BookImage, caption: string) {
+    const { data, error } = await supabase.from("book_images").update({ caption }).eq("id", img.id).select("id").maybeSingle();
+    if (error || !data) {
+      setErr("That caption wasn't saved. Your text is still shown here; retry by leaving the field and editing it again.");
+      return;
+    }
     setImages((list) => list.map((i) => (i.id === img.id ? { ...i, caption } : i)));
-    await supabase.from("book_images").update({ caption }).eq("id", img.id);
+    setErr("");
   }
 
   const illustrations = images.filter((i) => i.kind === "illustration");
@@ -399,7 +437,13 @@ export default function ArtTab({
                           />
                         </div>
                         <figcaption className="space-y-2 p-2">
-                          <input className="input py-1 text-xs" value={img.caption} onChange={(e) => void saveCaption(img, e.target.value.slice(0, 300))} placeholder="Caption" />
+                          <input
+                            className="input py-1 text-xs"
+                            value={img.caption}
+                            onChange={(e) => setImages((list) => list.map((i) => (i.id === img.id ? { ...i, caption: e.target.value.slice(0, 300) } : i)))}
+                            onBlur={(e) => void saveCaption(img, e.currentTarget.value.slice(0, 300))}
+                            placeholder="Caption"
+                          />
                           <div className="flex gap-2">
                             <button onClick={() => void redraw(img)} className="btn-ghost flex-1 py-1 text-xs">
                               <RefreshCw size={12} /> Redraw
