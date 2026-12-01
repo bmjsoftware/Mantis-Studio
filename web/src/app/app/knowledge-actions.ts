@@ -22,7 +22,8 @@ export async function addKnowledgeDoc(formData: FormData): Promise<{ error?: str
   if (!user) return { error: "Please log in." };
   const profile = await getProfile(user.id, user.email);
   const plan = planFor(profile);
-  const { count } = await supabase.from("knowledge_docs").select("id", { count: "exact", head: true });
+  const { count, error: countError } = await supabase.from("knowledge_docs").select("id", { count: "exact", head: true });
+  if (countError) return { error: "Couldn't check your Knowledge Base limit. Please try again." };
   if ((count ?? 0) >= plan.maxKnowledgeDocs) {
     return { error: `The ${plan.name} plan holds ${plan.maxKnowledgeDocs} of your own documents. Delete one or upgrade for more.` };
   }
@@ -65,8 +66,12 @@ export async function addKnowledgeDoc(formData: FormData): Promise<{ error?: str
     const rows = chunks.slice(i, i + 200).map((content, j) => ({ doc_id: doc.id, user_id: user.id, project_id: projectId, position: i + j, content }));
     const { error: chErr } = await supabase.from("knowledge_chunks").insert(rows);
     if (chErr) {
-      await supabase.from("knowledge_docs").delete().eq("id", doc.id);
-      return { error: "Saving failed partway through. Nothing was added; please try again." };
+      const { data: removed, error: removeError } = await supabase.from("knowledge_docs").delete().eq("id", doc.id).select("id").maybeSingle();
+      if (removeError || !removed) {
+        console.error("Knowledge document chunk save and cleanup failed", { docId: doc.id, chunkError: chErr, cleanupError: removeError });
+        return { error: "Saving failed partway through, and MANTIS couldn't remove the incomplete document. Refresh your Knowledge Base; if it remains, delete it manually. Document ID: " + doc.id };
+      }
+      return { error: "Saving failed partway through. The incomplete document was removed; please try again." };
     }
   }
   return { doc: doc as KnowledgeDoc };
@@ -75,8 +80,15 @@ export async function addKnowledgeDoc(formData: FormData): Promise<{ error?: str
 export async function deleteKnowledgeDoc(id: string): Promise<{ error?: string }> {
   const { supabase, user } = await requireUser();
   if (!user) return { error: "Please log in." };
-  const { error } = await supabase.from("knowledge_docs").delete().eq("id", id);
-  return error ? { error: error.message } : {};
+  try {
+    const { data, error } = await supabase.from("knowledge_docs").delete().eq("id", id).select("id").maybeSingle();
+    if (error) return { error: error.message };
+    if (!data) return { error: "That document could not be found. Refresh the Knowledge Base and try again." };
+    return {};
+  } catch (e) {
+    console.error("Knowledge document delete failed", { docId: id, error: e });
+    return { error: "Couldn't delete that document. Please check your connection and retry." };
+  }
 }
 
 /** Search the writer's documents and/or the built-in library. */
