@@ -1,19 +1,48 @@
-# MANTIS TODO
+# MANTIS Studio — to-do list
 
-- [ ] Add search-provider support for lesson intake, so /learn-web can learn from a topic query instead of only a direct URL.
-- [x] Build a Knowledge Base author/style matcher for imported books and project text.
-- [ ] Add simulator drills for todo saving, command honesty, rate-limit handling, web-vs-reasoning clarity, and auto-learn quality.
-- [ ] Add a /learn search provider so MANTIS can turn researched topics into saved lessons, not just direct URLs.
-- [x] Add /save-research-key so MANTIS can store a Tavily search API key with a hidden prompt and clipboard fallback.
-- [x] Organize new runtime logs into logs/launcher, logs/streamlit, and logs/chat with retention per folder.
-- [x] Add /research-status so MANTIS can confirm whether the saved research key is actually loaded.
-- [x] Add a paste-box workflow so long rules/notes can be saved without fighting the console prompt.
-- [x] Simplify /help and move the full command list to /commands.
-- [x] Add user-facing command guidance that explains what each function is for.
-- [ ] Build real long-running learning jobs with saved progress, percentage/status updates, pause, and resume.
-- [ ] Upgrade /resume-research from chat-log topic recovery into a real resumable research queue.
-- [ ] Add a research plan runner that can expand broad topics like fiction writing craft or human history into smaller source-backed lesson batches.
-- [ ] Make MANTIS refuse fake background learning claims unless a real tracked learning job is running.
-- [x] Improve MANTIS rate-limit behavior so local commands still work cleanly when higher reasoning is throttled.
-- [x] Add a visible chat-key health check that confirms the dedicated MANTIS chat key is separate from the main app key.
-- [ ] Keep casual mentions conversational; only slash commands should trigger status, logs, simulator results, or restart actions.
+One push a week with improvements (see "Weekly release" below). Add new ideas as they come up;
+move finished items to "Done" with the week they shipped. Business decisions go through the
+BMJ Software session.
+
+## Rules
+- Everything stays on free tiers until MANTIS revenue pays for upgrades (BMJ decision).
+- One push to `main` per week. Work in between is committed locally, not pushed.
+- Rebase on the bot's "Bump version" commit before pushing.
+- Commits use BigManJer <bmjsoftware@gmail.com>.
+
+## Waiting on the owner
+- [ ] Create a free Cloudflare account + Workers AI token; add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` in Vercel (turns on book art).
+- [ ] Vercel → mantis-studio → Analytics → Enable (cookieless, free).
+- [ ] Reconnect the Claude in Chrome extension (needed for live testing).
+- [ ] Rotate the Groq key that was exposed during setup.
+- [ ] Before payments: Stripe live keys (identity + bank), then `NEXT_PUBLIC_PAYMENTS_LIVE=1`.
+
+## Next up (in priority order)
+- [ ] Test live: browser-side import (Word, PDF, EPUB) and Word/EPUB export, including cover and illustrations.
+- [ ] Book art: test covers + illustrations once Cloudflare is on; confirm no watermark and the daily cap message.
+- [ ] Deadline goal: "finish by <date>" on the Plan tab; Insights shows words per day needed (needs a `projects.deadline` column).
+- [ ] Beta-reader share links: read-only link to chosen chapters, readers leave comments (Reedsy/Novlr parity).
+- [ ] Delete stored pictures from the book-art bucket when an illustration or cover is deleted.
+- [ ] Check Netlify's official function limits (docs, not blogs) for the free bridge host; report to BMJ.
+- [ ] Mobile pass on the workspace (editor, AI panel, tabs) at phone width; make the dev preview work without database keys.
+- [ ] Remove the leftover test books ("QA Test Book", "The Salt Orchard") from the admin account — ask the owner first.
+
+## Ideas (not scheduled yet)
+- [ ] Corkboard / plot grid view of chapters with summaries, drag to reorder (Dabble, Plottr, Scrivener).
+- [ ] Print-ready PDF export with trim sizes (Atticus, Reedsy).
+- [ ] Name generator and character templates in the World Bible (Campfire).
+- [ ] Series support: share a World Bible across books.
+- [ ] Writing sprints with a timer and word count.
+- [ ] Offline drafts with sync (true "local-first").
+- [ ] Command palette (Ctrl+K) for every action.
+- [ ] Onboarding tour for new writers.
+- [ ] Email digest of weekly progress (needs a free email sender).
+- [ ] Move heavy server routes off Vercel when payments go live (Netlify bridge, then Cloudflare Workers Paid from revenue).
+- [ ] Switch to Cloudflare Web Analytics if we leave Vercel; update the privacy line.
+- [ ] Annual billing goes live with Stripe ($90 / $190 a year, already built).
+
+## Done
+- Week of 2026-12-01: Vercel relinked after the repo moved to bmjsoftware; browser-side import and Word/EPUB export; daily caps on shared AI and pictures; paid plans show "Coming soon · Notify me"; privacy policy covers analytics and book art; italics and bold; book art (typeset covers, illustrations, Cloudflare provider, stored pictures); auto-refreshing summaries; save protection (retries, crash copy, two-device detection); Trash; relationship map; outline revision; improve-whole-chapter with changes view; automatic World Bible and continuity fixes; Knowledge Base; Insights.
+
+## Weekly release
+Each week: pick from "Next up", build and test, update this file, then one push with a clear summary. After the push, report the highlights to the BMJ Software session.
