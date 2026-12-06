@@ -6,7 +6,8 @@ import "server-only";
  * Providers, in order:
  *  1. Cloudflare Workers AI, FLUX.2 [klein] 4B: free daily allowance, no card, no watermark.
  *     Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN (a token with "Workers AI" permission).
- *  2. Pollinations with POLLINATIONS_TOKEN (its anonymous tier adds a logo and is throttled, so it's never used without a key).
+ *  2. Gemini (GEMINI_API_KEY): high quality but paid per picture; invisible SynthID tag only.
+ *  3. Pollinations with POLLINATIONS_TOKEN (its anonymous tier adds a logo and is throttled, so it's never used without a key).
  * With neither configured, art is switched off rather than served watermarked or low resolution.
  *
  * The same prompt + seed + size gives the same picture, so only those settings are stored.
@@ -31,7 +32,7 @@ export class ImageError extends Error {
 }
 
 export function imagesConfigured(): boolean {
-  return !!((process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_AI_TOKEN) || process.env.POLLINATIONS_TOKEN);
+  return !!(process.env.GEMINI_API_KEY || (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_AI_TOKEN) || process.env.POLLINATIONS_TOKEN);
 }
 
 export function clampSpec(spec: Partial<ImageSpec>): ImageSpec {
@@ -97,9 +98,46 @@ async function pollinations(spec: ImageSpec): Promise<{ bytes: ArrayBuffer; type
   throw new ImageError("The image couldn't be created just now. Please try again.");
 }
 
+// Gemini's supported shapes; pick the one closest to what was asked.
+const GEMINI_RATIOS = ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"];
+
+async function gemini(spec: ImageSpec): Promise<{ bytes: ArrayBuffer; type: string }> {
+  const want = spec.width / spec.height;
+  const ratio = GEMINI_RATIOS.reduce((best, r) => {
+    const [w, h] = r.split(":").map(Number);
+    const [bw, bh] = best.split(":").map(Number);
+    return Math.abs(Math.log(w / h / want)) < Math.abs(Math.log(bw / bh / want)) ? r : best;
+  }, "1:1");
+  const model = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: spec.prompt }] }],
+      generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: ratio } },
+    }),
+    signal: AbortSignal.timeout(55_000),
+  });
+  if (res.ok) {
+    const data = (await res.json()) as { candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[] };
+    const part = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+    if (!part?.inlineData?.data) throw new ImageError("Gemini didn't return a picture for that. Try different wording or another style.");
+    const bytes = Buffer.from(part.inlineData.data, "base64");
+    return { bytes: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, type: part.inlineData.mimeType || "image/png" };
+  }
+  const body = await res.text().catch(() => "");
+  console.error(`Gemini image ${res.status}: ${body.slice(0, 400)}`);
+  if (res.status === 429) throw new ImageError("The picture allowance for this key is used up (free keys may have none for images). Try again later.", 429);
+  if (res.status === 400 && /safety|blocked/i.test(body)) throw new ImageError("Gemini declined that picture. Try different wording.", 400);
+  if (res.status === 400 || res.status === 403) throw new ImageError("The Gemini key was rejected. Check GEMINI_API_KEY.", 503);
+  throw new ImageError("The image couldn't be created just now. Please try again.");
+}
+
 /** Fetch the image bytes from the configured provider. */
 export async function renderImage(spec: ImageSpec): Promise<{ bytes: ArrayBuffer; type: string }> {
+  // Free and unwatermarked first (Cloudflare); Gemini is the paid upgrade (~$0.04 a picture).
   if (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_AI_TOKEN) return cloudflare(spec);
+  if (process.env.GEMINI_API_KEY) return gemini(spec);
   if (process.env.POLLINATIONS_TOKEN) return pollinations(spec);
   throw new ImageError("Book art isn't switched on yet.", 503);
 }

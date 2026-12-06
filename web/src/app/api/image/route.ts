@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { clampSpec, ImageError, renderImage } from "@/lib/images";
+import { clampSpec, ImageError } from "@/lib/images";
 import { requireUser } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
@@ -34,7 +34,9 @@ export async function GET(req: Request) {
   }
 
   try {
-    const { bytes, type } = await renderImage(spec);
+    // Previews are stored too, so the one the writer picks is exactly the cover they keep.
+    const { imageFor } = await import("@/lib/art-store");
+    const { bytes, type } = await imageFor(user.id, spec);
     return new NextResponse(bytes, {
       headers: { "Content-Type": type, "Cache-Control": "private, max-age=31536000, immutable" },
     });
