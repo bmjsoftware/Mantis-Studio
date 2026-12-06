@@ -15,6 +15,23 @@ export async function GET(req: Request) {
   if (!user) return NextResponse.json({ error: "Please log in." }, { status: 401 });
   const q = new URL(req.url).searchParams;
 
+  // Daily picture cap per writer, so the free image allowance lasts for everyone.
+  const capGuard = async () => {
+    const [{ getProfile, createAdminClient }, { planFor }, { DAILY_PICTURES, countToday, usedToday }] = await Promise.all([
+      import("@/lib/supabase/server"),
+      import("@/lib/plans"),
+      import("@/lib/quota"),
+    ]);
+    const profile = await getProfile(user.id, user.email);
+    if (profile.is_admin) return;
+    const admin = createAdminClient();
+    const cap = DAILY_PICTURES[planFor(profile).id];
+    if ((await usedToday(admin, user.id, "art")) >= cap) {
+      throw new ImageError(`Daily art limit reached (${cap} new pictures a day on your plan). It resets at midnight UTC; pictures you've already made still open.`, 429);
+    }
+    await countToday(admin, user.id, "art");
+  };
+
   let spec;
   const id = q.get("id");
   if (id) {
@@ -23,7 +40,7 @@ export async function GET(req: Request) {
     if (!data) return NextResponse.json({ error: "Not found" }, { status: 404 });
     try {
       const { savedImage } = await import("@/lib/art-store");
-      const { bytes, type } = await savedImage(data);
+      const { bytes, type } = await savedImage(data, capGuard);
       return new NextResponse(bytes, { headers: { "Content-Type": type, "Cache-Control": "private, max-age=31536000, immutable" } });
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : "Image failed." }, { status: e instanceof ImageError ? e.status : 502 });
@@ -36,7 +53,7 @@ export async function GET(req: Request) {
   try {
     // Previews are stored too, so the one the writer picks is exactly the cover they keep.
     const { imageFor } = await import("@/lib/art-store");
-    const { bytes, type } = await imageFor(user.id, spec);
+    const { bytes, type } = await imageFor(user.id, spec, capGuard);
     return new NextResponse(bytes, {
       headers: { "Content-Type": type, "Cache-Control": "private, max-age=31536000, immutable" },
     });

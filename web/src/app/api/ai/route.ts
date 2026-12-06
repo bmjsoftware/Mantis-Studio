@@ -73,6 +73,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: msg, needsKey: true }, { status: 402 });
   }
 
+  // Shared key: a daily cap per writer so one person can't use up the free AI for everyone.
+  if (usingIncluded && !profile.is_admin) {
+    const { DAILY_AI_REQUESTS, countToday, usedToday } = await import("@/lib/quota");
+    if ((await usedToday(admin, user.id, "ai")) >= DAILY_AI_REQUESTS[plan.id]) {
+      return NextResponse.json(
+        {
+          error: `You've reached today's ${DAILY_AI_REQUESTS[plan.id]} AI requests on the shared AI. It resets at midnight UTC. Add your own free Groq key in Settings for unlimited AI.`,
+          needsKey: true,
+        },
+        { status: 429 },
+      );
+    }
+    await countToday(admin, user.id, "ai");
+  }
+
   try {
     const ctx = (body.context ?? {}) as AiContext;
     delete ctx.knowledge; // only ever set here on the server
