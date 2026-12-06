@@ -37,7 +37,16 @@ export default function ImportDialog({ atLimit }: { atLimit: boolean }) {
           action={(fd) =>
             start(async () => {
               if (!file) return setError("Choose a file to import.");
-              fd.set("file", file);
+              // Read the file here in the browser and send only its text: faster, works for larger
+              // files, and costs the server nothing. If the browser can't read it, upload it instead.
+              try {
+                const { extractText } = await import("@/lib/extract-text");
+                const text = file.name.toLowerCase().endsWith(".json") ? await file.text() : await extractText(file);
+                fd.set("text", text);
+                fd.set("fileName", file.name);
+              } catch {
+                fd.set("file", file);
+              }
               const res = await importProject(fd);
               if (res?.error) setError(res.error);
             })

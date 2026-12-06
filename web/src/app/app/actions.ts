@@ -43,10 +43,19 @@ export async function importProject(formData: FormData): Promise<{ error?: strin
   const { supabase, user } = await requireUser();
   if (!user) redirect("/login");
 
+  // Preferred: the browser already read the file and sends only its text (small, and no server
+  // CPU spent parsing). Fallback: the file itself, read here.
+  const sentText = formData.get("text");
   const file = formData.get("file");
-  if (!(file instanceof File) || file.size === 0) return { error: "Choose a file to import." };
-  if (file.size > MAX_IMPORT_BYTES) return { error: "That file is over 4 MB. Save it as .docx or plain text (much smaller) and try again." };
-  const ext = file.name.toLowerCase().split(".").pop() ?? "";
+  const fileName = typeof sentText === "string" ? String(formData.get("fileName") || "manuscript.txt") : file instanceof File ? file.name : "";
+  if (typeof sentText === "string") {
+    if (!sentText.trim()) return { error: "That file doesn't seem to contain any text." };
+    if (sentText.length > MAX_IMPORT_BYTES) return { error: "That manuscript is very large. Split it into two files and import them separately." };
+  } else {
+    if (!(file instanceof File) || file.size === 0) return { error: "Choose a file to import." };
+    if (file.size > MAX_IMPORT_BYTES) return { error: "That file is over 4 MB. Save it as .docx or plain text (much smaller) and try again." };
+  }
+  const ext = fileName.toLowerCase().split(".").pop() ?? "";
   const { IMPORT_EXTENSIONS } = await import("@/lib/extract-text");
   if (ext !== "json" && !(IMPORT_EXTENSIONS as readonly string[]).includes(ext)) {
     return { error: "MANTIS can import Word, PDF, RTF, OpenDocument, EPUB, HTML, Markdown and text files, or a MANTIS backup (.json)." };
@@ -59,12 +68,18 @@ export async function importProject(formData: FormData): Promise<{ error?: strin
     return { error: `The ${plan.name} plan includes ${plan.maxProjects} projects. Upgrade to import more.` };
   }
 
-  if (ext === "json") return importBackup(await file.text(), user.id, String(formData.get("title") || "").trim());
+  if (ext === "json") {
+    const json = typeof sentText === "string" ? sentText : await (file as File).text();
+    return importBackup(json, user.id, String(formData.get("title") || "").trim());
+  }
 
   let text: string;
   try {
-    const { extractText } = await import("@/lib/extract-text");
-    text = await extractText(file);
+    if (typeof sentText === "string") text = sentText;
+    else {
+      const { extractText } = await import("@/lib/extract-text");
+      text = await extractText(file as File);
+    }
   } catch (e) {
     console.error("Import failed to read", ext, e);
     return { error: "We couldn't read that file. Try saving it as .docx or plain text and import again." };
@@ -81,7 +96,7 @@ export async function importProject(formData: FormData): Promise<{ error?: strin
 
   const title =
     String(formData.get("title") || "").trim().slice(0, 200) ||
-    file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 200) ||
+    fileName.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim().slice(0, 200) ||
     "Imported manuscript";
   const { data: project, error } = await supabase
     .from("projects")

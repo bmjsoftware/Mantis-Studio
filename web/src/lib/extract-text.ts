@@ -1,4 +1,3 @@
-import "server-only";
 
 /** File types the importer understands. Headings come back as "# Title" lines so chapters can be found. */
 export const IMPORT_EXTENSIONS = ["docx", "doc", "pdf", "rtf", "odt", "epub", "html", "htm", "md", "markdown", "txt", "text", "fountain"] as const;
@@ -49,9 +48,12 @@ function rtfToText(rtf: string): string {
   return s.replace(/\n{3,}/g, "\n\n").trim();
 }
 
+const latin1 = new TextDecoder("latin1");
+const utf8 = new TextDecoder("utf-8");
+
 /** Text from an old binary .doc: keep long runs of readable characters. Best effort only. */
-function legacyDocToText(buf: Buffer): string {
-  const text = buf.toString("latin1").replace(/[^\x20-\x7E\xA0-\xFF\r\n\t]+/g, "\n");
+function legacyDocToText(buf: Uint8Array): string {
+  const text = latin1.decode(buf).replace(/[^\x20-\x7E\xA0-\xFF\r\n\t]+/g, "\n");
   return text
     .split("\n")
     .map((l) => l.trim())
@@ -59,7 +61,7 @@ function legacyDocToText(buf: Buffer): string {
     .join("\n\n");
 }
 
-async function zipText(buf: Buffer, kind: "odt" | "epub"): Promise<string> {
+async function zipText(buf: Uint8Array, kind: "odt" | "epub"): Promise<string> {
   const JSZip = (await import("jszip")).default;
   const zip = await JSZip.loadAsync(buf);
   if (kind === "odt") {
@@ -95,22 +97,26 @@ async function zipText(buf: Buffer, kind: "odt" | "epub"): Promise<string> {
   return parts.join("\n\n");
 }
 
-/** Pull readable text out of an uploaded manuscript. Throws a writer-friendly Error when it can't. */
+/**
+ * Pull readable text out of an uploaded manuscript. Works in the browser (preferred: the file
+ * never has to be uploaded) and on the server. Throws a writer-friendly Error when it can't.
+ */
 export async function extractText(file: File): Promise<string> {
   const ext = file.name.toLowerCase().split(".").pop() ?? "";
-  const buf = Buffer.from(await file.arrayBuffer());
+  const arrayBuffer = await file.arrayBuffer();
+  const buf = new Uint8Array(arrayBuffer);
   switch (ext) {
     case "docx": {
       // Convert through HTML so styled headings ("Heading 1") become chapter breaks.
       const mammoth = await import("mammoth");
-      const { value } = await mammoth.convertToHtml({ buffer: buf });
+      const { value } = await mammoth.convertToHtml({ arrayBuffer });
       return htmlToText(value);
     }
     case "doc":
       return legacyDocToText(buf);
     case "pdf": {
       const { extractText: pdfText, getDocumentProxy } = await import("unpdf");
-      const pdf = await getDocumentProxy(new Uint8Array(buf));
+      const pdf = await getDocumentProxy(buf);
       const { text } = await pdfText(pdf, { mergePages: false });
       // Join pages, then rejoin lines that were only wrapped by the page layout.
       return (Array.isArray(text) ? text : [text])
@@ -120,15 +126,15 @@ export async function extractText(file: File): Promise<string> {
         .replace(/^\s*\d+\s*$/gm, "");
     }
     case "rtf":
-      return rtfToText(buf.toString("latin1"));
+      return rtfToText(latin1.decode(buf));
     case "odt":
       return zipText(buf, "odt");
     case "epub":
       return zipText(buf, "epub");
     case "html":
     case "htm":
-      return htmlToText(buf.toString("utf8"));
+      return htmlToText(utf8.decode(buf));
     default:
-      return buf.toString("utf8");
+      return utf8.decode(buf);
   }
 }

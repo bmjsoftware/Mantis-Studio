@@ -8,6 +8,62 @@ export default function ExportTab({ project, chapters, docxExport }: { project: 
   const [includeOutline, setIncludeOutline] = useState(false);
   const words = chapters.reduce((a, c) => a + c.word_count, 0);
   const href = (format: string) => `/api/export/${project.id}?format=${format}${includeOutline ? "&outline=1" : ""}`;
+  const [building, setBuilding] = useState<string | null>(null);
+
+  /** Build Word or EPUB in the browser and save it; if anything fails, use the server download. */
+  async function buildHere(format: "docx" | "epub") {
+    setBuilding(format);
+    const name = (project.title || "manuscript").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_").slice(0, 80) || "manuscript";
+    const ordered = [...chapters].sort((a, b) => a.position - b.position);
+    try {
+      let blob: Blob;
+      if (format === "docx") {
+        const { buildDocx } = await import("@/lib/docx-export");
+        blob = await buildDocx(project, ordered, includeOutline);
+      } else {
+        const [{ buildEpub }, { createClient }] = await Promise.all([import("@/lib/epub"), import("@/lib/supabase/client")]);
+        // Book art: the chosen cover and each chapter's illustrations (already stored, so quick).
+        const { data: art } = await createClient()
+          .from("book_images")
+          .select("id, kind, chapter_id, caption")
+          .eq("project_id", project.id)
+          .order("created_at")
+          .limit(40);
+        const fetchArt = async (id: string, caption = "") => {
+          try {
+            const r = await fetch(`/api/image?id=${id}`);
+            if (!r.ok) return undefined;
+            return { bytes: await r.arrayBuffer(), type: r.headers.get("content-type") ?? "image/jpeg", caption };
+          } catch {
+            return undefined;
+          }
+        };
+        const cover = project.cover_id ? await fetchArt(project.cover_id) : undefined;
+        const pictures = new Map<string, NonNullable<Awaited<ReturnType<typeof fetchArt>>>[]>();
+        for (const a of (art ?? []).filter((x) => x.kind === "illustration" && x.chapter_id)) {
+          const img = await fetchArt(a.id, a.caption);
+          if (img) pictures.set(a.chapter_id!, [...(pictures.get(a.chapter_id!) ?? []), img]);
+        }
+        const bytes = await buildEpub({
+          id: project.id,
+          title: project.title || "Untitled",
+          author: project.author,
+          description: project.premise,
+          cover,
+          chapters: ordered.map((c) => ({ title: c.title, content: c.content, images: pictures.get(c.id) })),
+        });
+        blob = new Blob([bytes as BlobPart], { type: "application/epub+zip" });
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${name}.${format}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    } catch {
+      window.location.href = href(format);
+    }
+    setBuilding(null);
+  }
 
   const FORMATS = [
     { id: "docx", icon: FileType2, title: "Word manuscript", ext: ".docx", body: "Standard manuscript format: Times New Roman, double-spaced, each chapter on a new page.", locked: !docxExport },
@@ -59,13 +115,24 @@ export default function ExportTab({ project, chapters, docxExport }: { project: 
               <span className="mt-4 text-sm font-medium text-accent group-hover:underline">Upgrade to unlock</span>
             </Link>
           ) : (
-            <a key={f.id} href={href(f.id)} className="card group flex flex-col p-5 transition hover:border-accent/50">
+            <a
+              key={f.id}
+              href={href(f.id)}
+              onClick={(e) => {
+                // Word and EPUB are built here in the browser (no server time); the link is the fallback.
+                if (f.id !== "docx" && f.id !== "epub") return;
+                e.preventDefault();
+                void buildHere(f.id);
+              }}
+              aria-busy={building === f.id}
+              className="card group flex flex-col p-5 transition hover:border-accent/50"
+            >
               <f.icon size={22} className="text-accent" />
               <p className="mt-4 font-semibold">
                 {f.title} <span className="text-xs font-normal text-muted">{f.ext}</span>
               </p>
               <p className="mt-1 flex-1 text-sm text-muted">{f.body}</p>
-              <span className="mt-4 text-sm font-medium text-accent group-hover:underline">Download</span>
+              <span className="mt-4 text-sm font-medium text-accent group-hover:underline">{building === f.id ? "Building…" : "Download"}</span>
             </a>
           ),
         )}

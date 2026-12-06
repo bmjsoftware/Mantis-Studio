@@ -1,4 +1,3 @@
-import "server-only";
 import JSZip from "jszip";
 import { isSceneBreak, parseInline } from "./inline";
 

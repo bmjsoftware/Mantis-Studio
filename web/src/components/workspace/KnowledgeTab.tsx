@@ -61,6 +61,19 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
     setBusyAdd(true);
     setMsg(null);
     form.set("scope", scope);
+    // Read uploaded files here in the browser and send only the text (falls back to uploading).
+    const file = form.get("file");
+    if (file instanceof File && file.size > 0) {
+      try {
+        const { extractText } = await import("@/lib/extract-text");
+        const text = (await extractText(file)).replace(/^#\s+/gm, "");
+        form.delete("file");
+        form.set("text", text);
+        if (!String(form.get("title") || "").trim()) form.set("title", file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim());
+      } catch {
+        // Keep the file; the server will try to read it.
+      }
+    }
     const res = await addKnowledgeDoc(form);
     setBusyAdd(false);
     if (res.error || !res.doc) return setMsg({ ok: false, text: res.error ?? "Couldn't add that." });
