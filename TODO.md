@@ -8,6 +8,7 @@ BMJ Software session.
 - Everything stays on free tiers until MANTIS revenue pays for upgrades (BMJ decision).
 - One push to `main` per week. Work in between is committed locally, not pushed.
 - Rebase on the bot's "Bump version" commit before pushing.
+- Every week: compare MANTIS against at least 10 competitors (see "Competitor watch") and keep improving.
 - Commits use BigManJer <bmjsoftware@gmail.com>.
 
 ## Waiting on the owner
@@ -40,6 +41,28 @@ BMJ Software session.
 - [ ] Move heavy server routes off Vercel when payments go live (Netlify bridge, then Cloudflare Workers Paid from revenue).
 - [ ] Switch to Cloudflare Web Analytics if we leave Vercel; update the privacy line.
 - [ ] Annual billing goes live with Stripe ($90 / $190 a year, already built).
+
+## Competitor watch
+Reviewed every week (at least 10). One line each: what they're strong at, what MANTIS should learn, when checked.
+
+| Product | Strong at | Learn for MANTIS | Checked |
+|---|---|---|---|
+| Sudowrite | Prose generation, "Story Bible", Describe/Expand tools | Inline AI tools on a selection; brainstorm cards | — |
+| Novelcrafter | Codex auto-detection, bring-your-own-key, scene beats | Mentions highlighted in text; beat-to-prose per scene | — |
+| Dabble | Plot grid, goals with deadlines, clean editor | Plot grid view; deadline goals | — |
+| Scrivener | Corkboard, compile to any format, research binder | Corkboard; flexible compile presets | — |
+| Atticus | Formatting and print-ready PDF/EPUB | Print PDF with trim sizes; ebook themes | — |
+| Reedsy Studio | Free, typesetting, beta-reader sharing | Share links for beta readers; free typeset export | — |
+| Plottr | Visual timelines, series bible, templates | Timeline view; outline templates (Save the Cat, Hero's Journey) | — |
+| Campfire | Worldbuilding modules, maps, relationship webs | Maps; richer character sheets | — |
+| Squibler | AI drafting, templates | Genre templates for new books | — |
+| Novlr | Writing goals, stats, beta feedback | Detailed writing stats; comments from readers | — |
+| Living Writer | Story outlining templates, collaboration | Outline templates; co-authoring | — |
+| World Anvil | Deep worldbuilding, timelines, wiki | Timelines; wiki-style World Bible links | — |
+| Ellipsus | Free collaborative writing | Real-time co-writing | — |
+| bibisco | Free novel software, character interviews | Character interview prompts | — |
+| ProWritingAid | Style and grammar reports | Style report (overused words, pacing, dialogue tags) | — |
+| AutoCrit | Genre-aware manuscript analysis | Compare a manuscript to genre norms | — |
 
 ## Done
 - Week of 2026-12-01: Vercel relinked after the repo moved to bmjsoftware; browser-side import and Word/EPUB export; daily caps on shared AI and pictures; paid plans show "Coming soon · Notify me"; privacy policy covers analytics and book art; italics and bold; book art (typeset covers, illustrations, Cloudflare provider, stored pictures); auto-refreshing summaries; save protection (retries, crash copy, two-device detection); Trash; relationship map; outline revision; improve-whole-chapter with changes view; automatic World Bible and continuity fixes; Knowledge Base; Insights.
