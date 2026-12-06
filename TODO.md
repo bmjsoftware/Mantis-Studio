@@ -11,11 +11,12 @@ BMJ Software session.
 - Every week: compare MANTIS against at least 10 competitors (see "Competitor watch") and keep improving.
 - Commits use BigManJer <bmjsoftware@gmail.com>.
 
-## Waiting on the owner
+## Owner-only (secrets, passwords, money)
+Everything else that is free gets done without waiting for the owner.
 - [ ] Create a free Cloudflare account + Workers AI token; add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` in Vercel (turns on book art).
-- [ ] Vercel → mantis-studio → Analytics → Enable (cookieless, free).
+- [ ] Paste tokens only: Claude opens the pages and creates what it can; the owner pastes the final token into Vercel.
 - [ ] Reconnect the Claude in Chrome extension (needed for live testing).
-- [ ] Rotate the Groq key that was exposed during setup.
+- [ ] Rotate the Groq key when convenient (it appeared in local chat screenshots during setup; never committed or public). Owner pastes the new key in Vercel.
 - [ ] Before payments: Stripe live keys (identity + bank), then `NEXT_PUBLIC_PAYMENTS_LIVE=1`.
 
 ## Next up (in priority order)
