@@ -29,6 +29,18 @@ Everything else that is free gets done without waiting for the owner.
 - [ ] Mobile pass on the workspace (editor, AI panel, tabs) at phone width; make the dev preview work without database keys.
 - [ ] Remove the leftover test books ("QA Test Book", "The Salt Orchard") from the admin account — ask the owner first.
 
+## From the audit (2026-12-06)
+- [ ] HIGH — Email sending: Supabase's built-in sender only allows a few emails an hour, so sign-up confirmations and password resets will fail once real people arrive. Set up a free SMTP sender (Resend free 3,000/month or Brevo free 300/day) in Supabase → Auth → SMTP. Owner pastes the SMTP password/key.
+- [ ] Bot protection on sign-up: Cloudflare Turnstile (free) through Supabase Auth's captcha setting.
+- [ ] Content-Security-Policy header (scripts, images and connections limited to our own domain, Supabase, Stripe and Vercel).
+- [ ] Automated tests (Vitest) for the parsers that matter: manuscript splitting, inline formatting, World Bible merging, Insights, file readers. Run them in GitHub Actions on every push.
+- [ ] Error monitoring with a free tier (Sentry developer plan) so production errors are visible.
+- [ ] Large books: the workspace loads every chapter's full text on open. Load chapter text on demand for 100k+ word books.
+- [ ] Make the /dev preview screens work without database keys, so UI can be checked locally at phone size.
+- [ ] Accessibility pass: keyboard focus in dialogs, color contrast in light mode, screen-reader labels on icon buttons.
+- [x] Remove the unused AI Gateway package (it pulled in a critical cross-spawn advisory); upgrade diff to 9 — 0 production vulnerabilities.
+- [x] Share-preview image for links on X, Bluesky, Mastodon and Discord.
+
 ## Ideas (not scheduled yet)
 - [ ] Corkboard / plot grid view of chapters with summaries, drag to reorder (Dabble, Plottr, Scrivener).
 - [ ] Print-ready PDF export with trim sizes (Atticus, Reedsy).
