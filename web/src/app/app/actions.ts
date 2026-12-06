@@ -281,3 +281,13 @@ export async function testAiKey(): Promise<{ ok: boolean; text: string }> {
     return { ok: false, text: "Couldn't reach the provider. Check your connection and try again." };
   }
 }
+
+/** "Notify me" for paid plans before payments open. Stored on the account (no extra table). */
+export async function joinWaitlist(plan: string): Promise<{ error?: string; ok?: boolean }> {
+  const { user } = await requireUser();
+  if (!user) return { error: "Log in or create a free account first, and we'll let you know." };
+  const { error } = await createAdminClient().auth.admin.updateUserById(user.id, {
+    user_metadata: { ...(user.user_metadata ?? {}), waitlist: plan === "studio" ? "studio" : "pro", waitlist_at: new Date().toISOString() },
+  });
+  return error ? { error: "Couldn't save that. Please try again." } : { ok: true };
+}

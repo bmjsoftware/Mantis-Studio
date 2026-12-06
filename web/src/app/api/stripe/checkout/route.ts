@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { Interval, PlanId } from "@/lib/plans";
+import { paymentsLive } from "@/lib/payments";
 import { ensurePortalConfiguration, ensurePriceId, stripe, stripeConfigured } from "@/lib/stripe";
 import { createAdminClient, getProfile, requireUser } from "@/lib/supabase/server";
 
@@ -14,6 +15,10 @@ export async function POST(req: Request) {
   const base = new URL(req.url).origin;
   const s = stripe();
   const profile = await getProfile(user.id, user.email);
+  // Until paid plans open, nobody but an admin (testing) can start a checkout.
+  if (!paymentsLive() && !profile.is_admin) {
+    return NextResponse.json({ error: "Pro and Studio are coming soon. Everything in Free works today." }, { status: 403 });
+  }
 
   // Already subscribed: plan changes and cancellation happen in Stripe's customer portal.
   if (profile.stripe_customer_id && profile.plan !== "free" && profile.subscription_status !== "canceled") {

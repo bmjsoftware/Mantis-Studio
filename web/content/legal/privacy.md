@@ -18,15 +18,18 @@ To provide the Service; to save and sync your work; to process payments and appl
 We use a small number of service providers who process data on our behalf:
 
 - Supabase — database and authentication (stores your account and Your Content).
-- Vercel — website hosting.
+- Vercel — website hosting, and Vercel Web Analytics (see Analytics below).
 - Stripe — payment processing.
 - Groq or OpenAI — only the text needed for an AI request you make. When you use your own key, the request goes to the provider you chose under your account.
+- Cloudflare Workers AI — only the art description for a cover or illustration you ask for (the prompt), when you use book art.
 - An email delivery provider — for sign-up confirmation and password reset emails.
 
 We may also disclose information if required by law or to protect the rights and safety of our users.
 
-## 4. Cookies
+## 4. Cookies and analytics
 We use only essential cookies to keep you signed in. We don't use advertising or cross-site tracking cookies.
+
+**Analytics.** We use Vercel Web Analytics to understand how the site is used. It counts page views and records the referring site, country, and device and browser type. It uses no cookies, doesn't track you across sites, and doesn't collect personal data or the contents of your writing. Visitors aren't identified; data is aggregated.
 
 ## 5. Retention
 We keep your account and content while your account is open. When you delete your account, your content is permanently deleted from our live database straight away and from backups within 30 days. We keep billing records as long as tax law requires.
