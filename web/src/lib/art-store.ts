@@ -19,7 +19,13 @@ export async function imageFor(userId: string, raw: Partial<ImageSpec>) {
   const { data } = await admin.storage.from(BUCKET).download(path);
   if (data) return { bytes: await data.arrayBuffer(), type: data.type || "image/png" };
   const rendered = await renderImage(spec);
-  const { error } = await admin.storage.from(BUCKET).upload(path, rendered.bytes, { contentType: rendered.type, upsert: true });
+  const save = () => admin.storage.from(BUCKET).upload(path, rendered.bytes, { contentType: rendered.type, upsert: true });
+  let { error } = await save();
+  if (error && /bucket.*not.*found|not found/i.test(error.message)) {
+    // First picture ever: create the private bucket, then save.
+    await admin.storage.createBucket(BUCKET, { public: false, fileSizeLimit: "10MB" });
+    ({ error } = await save());
+  }
   if (error) console.error("Saving book art failed", error.message);
   return rendered;
 }

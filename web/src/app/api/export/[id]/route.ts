@@ -1,5 +1,6 @@
 import { AlignmentType, Document, HeadingLevel, Packer, PageBreak, Paragraph, TextRun } from "docx";
 import { NextResponse } from "next/server";
+import { isSceneBreak, parseInline } from "@/lib/inline";
 import { planFor } from "@/lib/plans";
 import { getProfile, requireUser } from "@/lib/supabase/server";
 import type { Chapter, Project } from "@/lib/types";
@@ -159,5 +160,13 @@ function paras(text: string, indent = false): Paragraph[] {
   return text
     .split(/\n\s*\n|\r?\n/)
     .filter((t) => t.trim())
-    .map((t) => new Paragraph({ children: [new TextRun(t.trim())], indent: indent ? { firstLine: 720 } : undefined }));
+    .map((t) =>
+      isSceneBreak(t)
+        ? new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun("*  *  *")] })
+        : new Paragraph({
+            // *italic* and **bold** typed in the manuscript become real formatting.
+            children: parseInline(t.trim()).map((r) => new TextRun({ text: r.text, italics: r.italic, bold: r.bold })),
+            indent: indent ? { firstLine: 720 } : undefined,
+          }),
+    );
 }

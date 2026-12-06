@@ -866,6 +866,23 @@ function ChapterEditor({
             className="prose-editor block w-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-muted/40"
             value={chapter.content}
             onChange={(e) => set("content", e.target.value)}
+            onKeyDown={(e) => {
+              // Ctrl/Cmd+I and +B wrap the selection in *italic* / **bold** (exports show real formatting).
+              if (!(e.ctrlKey || e.metaKey) || (e.key !== "i" && e.key !== "b")) return;
+              e.preventDefault();
+              const el = e.currentTarget;
+              const mark = e.key === "b" ? "**" : "*";
+              const [a, b] = [el.selectionStart, el.selectionEnd];
+              const text = chapter.content;
+              const sel = text.slice(a, b);
+              const wrapped = sel.startsWith(mark) && sel.endsWith(mark) && sel.length > mark.length * 2;
+              const next = wrapped ? sel.slice(mark.length, -mark.length) : `${mark}${sel}${mark}`;
+              set("content", text.slice(0, a) + next + text.slice(b));
+              requestAnimationFrame(() => {
+                el.selectionStart = wrapped ? a : a + mark.length;
+                el.selectionEnd = wrapped ? a + next.length : a + mark.length + sel.length;
+              });
+            }}
             placeholder="It was a dark and stormy night…"
             aria-label="Chapter text"
             spellCheck
@@ -878,7 +895,7 @@ function ChapterEditor({
           }`}
         >
           <span>
-            {chapter.word_count.toLocaleString()} words · {readMins} min read
+            {chapter.word_count.toLocaleString()} words · {readMins} min read<span className="hidden md:inline"> · <em>*italic*</em> Ctrl+I · <strong>**bold**</strong> Ctrl+B</span>
           </span>
           <span className="flex items-center gap-4">
             <SaveBadge state={state} />

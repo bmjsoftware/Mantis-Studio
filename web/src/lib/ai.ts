@@ -78,7 +78,7 @@ function projectBlock(ctx: AiContext, text = ""): string {
 }
 
 const SYSTEM =
-  "You are MANTIS, an expert fiction editor and co-writer. Respect the author's voice, the established canon and the World Bible. Output only the requested text — no preambles, no commentary, plain text only: no markdown, no **bold**, no # headings.";
+  "You are MANTIS, an expert fiction editor and co-writer. Respect the author's voice, the established canon and the World Bible. Output only the requested text — no preambles, no commentary, plain text only: no markdown headings or **bold**; use *asterisks* only for italics where a novelist would (thoughts, emphasis, titles).";
 
 export function buildMessages(
   action: AiAction,
@@ -96,7 +96,7 @@ export function buildMessages(
       break;
     case "rewrite": {
       const instr = opts.preset && REWRITE_PRESETS[opts.preset] ? REWRITE_PRESETS[opts.preset] : clip(opts.instruction, 1000);
-      user = `${context ? context + "\n\n" : ""}Rewrite the passage below.\nINSTRUCTION: ${instr || "Improve it."}\nKeep the same paragraph breaks and the same events, names and facts unless the instruction says otherwise. Return the complete rewritten passage and nothing else.\n\nPASSAGE:\n${t}`;
+      user = `${context ? context + "\n\n" : ""}Rewrite the passage below.\nINSTRUCTION: ${instr || "Improve it."}\nKeep the same paragraph breaks, any *italic* markers, and the same events, names and facts unless the instruction says otherwise. Return the complete rewritten passage and nothing else.\n\nPASSAGE:\n${t}`;
       break;
     }
     case "summarize":

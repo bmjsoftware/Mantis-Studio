@@ -1,5 +1,6 @@
 import "server-only";
 import JSZip from "jszip";
+import { isSceneBreak, parseInline } from "./inline";
 
 export interface EpubImage {
   bytes: ArrayBuffer;
@@ -29,7 +30,14 @@ function toParagraphs(text: string): string {
     .split(/\n\s*\n|\n/)
     .map((p) => p.trim())
     .filter(Boolean)
-    .map((p) => (/^(\*\s*){3,}$|^#$|^~+$/.test(p) ? `<p class="break">* * *</p>` : `<p>${esc(p)}</p>`))
+    .map((p) =>
+      isSceneBreak(p)
+        ? `<p class="break">* * *</p>`
+        : // *italic* and **bold** typed in the manuscript become real formatting.
+          `<p>${parseInline(p)
+            .map((r) => (r.bold ? `<strong>${esc(r.text)}</strong>` : r.italic ? `<em>${esc(r.text)}</em>` : esc(r.text)))
+            .join("")}</p>`,
+    )
     .join("\n");
 }
 
