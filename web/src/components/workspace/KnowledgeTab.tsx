@@ -147,7 +147,7 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
             >
               <label className="relative min-w-0 flex-1">
                 <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-                <input className="input pl-9" placeholder="Search: e.g. “unreliable narrator”, “Victorian mourning”, “heist pacing”" value={query} onChange={(e) => setQuery(e.target.value)} />
+                <input aria-label="Search the Knowledge Base" className="input pl-9" placeholder="Search: e.g. “unreliable narrator”, “Victorian mourning”, “heist pacing”" value={query} onChange={(e) => setQuery(e.target.value)} />
               </label>
               <select className="input w-auto" value={where} onChange={(e) => setWhere(e.target.value as typeof where)} aria-label="Search in">
                 <option value="all">Everything</option>
@@ -221,7 +221,7 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
                   <textarea name="text" rows={8} required className="input" placeholder="Paste research, notes or a reference passage…" />
                 )}
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <input name="title" className="input" placeholder="Title (optional)" />
+                  <input aria-label="Document title" name="title" className="input" placeholder="Title (optional)" />
                   <select className="input" value={scope} onChange={(e) => setScope(e.target.value)} aria-label="Use for">
                     <option value={project.id}>Use for this book</option>
                     <option value="all">Use for all my books</option>
@@ -288,7 +288,7 @@ export default function KnowledgeTab({ project, setProject }: { project: Project
               </button>
             ))}
           </div>
-          <input className="input mt-3" placeholder="Find an author or a trait (e.g. “dread”)" value={lensQuery} onChange={(e) => setLensQuery(e.target.value)} />
+          <input aria-label="Find a style lens" className="input mt-3" placeholder="Find an author or a trait (e.g. “dread”)" value={lensQuery} onChange={(e) => setLensQuery(e.target.value)} />
           <ul className="mt-2 space-y-1.5">
             {(lensQuery.trim() ? lensMatches : lenses?.suggested ?? []).map((l) => (
               <li key={l.name}>

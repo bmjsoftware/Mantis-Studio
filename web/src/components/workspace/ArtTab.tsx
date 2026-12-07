@@ -257,7 +257,7 @@ export default function ArtTab({
           </button>
         ))}
       </div>
-      <input className="input mt-3 max-w-2xl" placeholder="Optional direction, e.g. “a lone figure on a cliff, storm coming in”" value={direction} onChange={(e) => setDirection(e.target.value)} />
+      <input aria-label="Art direction (optional)" className="input mt-3 max-w-2xl" placeholder="Optional direction, e.g. “a lone figure on a cliff, storm coming in”" value={direction} onChange={(e) => setDirection(e.target.value)} />
       {err && <p className="mt-3 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">{err}</p>}
 
       {/* Cover */}
@@ -311,7 +311,7 @@ export default function ArtTab({
                   <option value="dark">Dark text</option>
                 </select>
               </div>
-              <input className="input py-1.5 text-sm" placeholder="Tagline (optional)" value={cs.tagline} onChange={(e) => updateStyle({ tagline: e.target.value.slice(0, 80) })} />
+              <input aria-label="Cover tagline" className="input py-1.5 text-sm" placeholder="Tagline (optional)" value={cs.tagline} onChange={(e) => updateStyle({ tagline: e.target.value.slice(0, 80) })} />
               {!project.author && <p className="text-xs text-muted">Add an author or pen name on the Plan tab to put it on the cover.</p>}
               <button onClick={() => void downloadCover()} disabled={busy === "download"} className="btn-primary w-full">
                 {busy === "download" ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />} Download cover (1600 × 2560)
@@ -399,7 +399,7 @@ export default function ArtTab({
                           />
                         </div>
                         <figcaption className="space-y-2 p-2">
-                          <input className="input py-1 text-xs" value={img.caption} onChange={(e) => void saveCaption(img, e.target.value.slice(0, 300))} placeholder="Caption" />
+                          <input aria-label="Illustration caption" className="input py-1 text-xs" value={img.caption} onChange={(e) => void saveCaption(img, e.target.value.slice(0, 300))} placeholder="Caption" />
                           <div className="flex gap-2">
                             <button onClick={() => void redraw(img)} className="btn-ghost flex-1 py-1 text-xs">
                               <RefreshCw size={12} /> Redraw

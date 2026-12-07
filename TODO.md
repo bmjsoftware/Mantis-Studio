@@ -35,12 +35,15 @@ Everything else that is free gets done without waiting for the owner.
 ## From the audit (2026-12-06)
 - [ ] HIGH — Email sending: Supabase's built-in sender only allows a few emails an hour, so sign-up confirmations and password resets will fail once real people arrive. Set up a free SMTP sender (Resend free 3,000/month or Brevo free 300/day) in Supabase → Auth → SMTP. Owner pastes the SMTP password/key.
 - [ ] Bot protection on sign-up: Cloudflare Turnstile (free) through Supabase Auth's captcha setting.
-- [ ] Content-Security-Policy header (scripts, images and connections limited to our own domain, Supabase, Stripe and Vercel).
-- [ ] Automated tests (Vitest) for the parsers that matter: manuscript splitting, inline formatting, World Bible merging, Insights, file readers. Run them in GitHub Actions on every push.
+- [x] Content-Security-Policy added in Report-Only mode (logs, doesn't block), plus HSTS.
+- [ ] After the Monday deploy: open the live app with the console open (Projects, Write with AI, Import, Export, Art, Settings → Upgrade). If there are no CSP violation messages, set CSP_ENFORCE = true in web/next.config.ts.
+- [x] Automated tests (Vitest, 13 tests): manuscript splitting, inline formatting, AI text clean-up, World Bible matching and merging, Insights. "Web CI" GitHub workflow runs types, lint and tests on every push to web/.
+- [ ] More tests: file readers (Word/PDF/EPUB/RTF fixtures), quota caps, export builders.
 - [ ] Error monitoring with a free tier (Sentry developer plan) so production errors are visible.
 - [ ] Large books: the workspace loads every chapter's full text on open. Load chapter text on demand for 100k+ word books.
 - [ ] Make the /dev preview screens work without database keys, so UI can be checked locally at phone size.
-- [ ] Accessibility pass: keyboard focus in dialogs, color contrast in light mode, screen-reader labels on icon buttons.
+- [x] Accessibility: every icon button and text box has a label for screen readers.
+- [ ] Accessibility, part 2: keyboard focus inside dialogs (focus trap, Escape), light-mode color contrast check.
 - [x] Remove the unused AI Gateway package (it pulled in a critical cross-spawn advisory); upgrade diff to 9 — 0 production vulnerabilities.
 - [x] Share-preview image for links on X, Bluesky, Mastodon and Discord.
 

@@ -258,7 +258,7 @@ export default function WorldBibleTab({
         </select>
         <label className="relative ml-auto w-full sm:w-64">
           <Search size={15} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-          <input className="input pl-9" placeholder="Search names, aliases, notes" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input aria-label="Search the World Bible" className="input pl-9" placeholder="Search names, aliases, notes" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
       </div>
 

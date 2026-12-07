@@ -396,7 +396,7 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
                   ))}
                 </select>
                 {reviseStyle === "Custom" && (
-                  <input className="input min-w-[200px] flex-1 py-1.5 text-sm" placeholder="e.g. “Move the betrayal earlier”" value={reviseCustom} onChange={(e) => setReviseCustom(e.target.value)} />
+                  <input aria-label="How to revise the outline" className="input min-w-[200px] flex-1 py-1.5 text-sm" placeholder="e.g. “Move the betrayal earlier”" value={reviseCustom} onChange={(e) => setReviseCustom(e.target.value)} />
                 )}
                 <button onClick={reviseOutline} disabled={aiBusy} className="btn-ghost py-1.5">
                   {revising ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {revising ? "Revising…" : "Revise"}

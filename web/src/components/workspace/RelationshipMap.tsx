@@ -186,7 +186,7 @@ export default function RelationshipMap({
                     ))}
                 </select>
               </div>
-              <input className="input py-1.5 text-sm" placeholder="Note (optional), e.g. “older sister, estranged”" value={note} onChange={(e) => setNote(e.target.value)} />
+              <input aria-label="Relationship note" className="input py-1.5 text-sm" placeholder="Note (optional), e.g. “older sister, estranged”" value={note} onChange={(e) => setNote(e.target.value)} />
               {err && <p className="text-xs text-danger">{err}</p>}
               <button onClick={() => void addLink()} disabled={!target} className="btn-primary w-full py-1.5">
                 <Plus size={14} /> Add

@@ -27,8 +27,8 @@ export function ChangePasswordForm({ highlight }: { highlight: boolean }) {
     <form onSubmit={submit} className={`card p-6 ${highlight ? "border-accent/60" : ""}`}>
       <h2 className="text-lg font-semibold">{highlight ? "Set a new password" : "Change password"}</h2>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <input type="password" autoComplete="new-password" className="input" placeholder="New password" value={pw} onChange={(e) => setPw(e.target.value)} />
-        <input type="password" autoComplete="new-password" className="input" placeholder="Confirm new password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+        <input aria-label="New password" type="password" autoComplete="new-password" className="input" placeholder="New password" value={pw} onChange={(e) => setPw(e.target.value)} />
+        <input aria-label="Confirm new password" type="password" autoComplete="new-password" className="input" placeholder="Confirm new password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
       </div>
       <div className="mt-4 flex items-center gap-3">
         <button disabled={busy} className="btn-primary">
