@@ -20,6 +20,7 @@ Everything else that is free gets done without waiting for the owner.
 - [ ] Before payments: Stripe live keys (identity + bank), then `NEXT_PUBLIC_PAYMENTS_LIVE=1`.
 
 ## Next up (in priority order)
+- [ ] After the Monday deploy: run the billing self-test (signed in as admin in Chrome: `await fetch("/api/stripe/selftest",{method:"POST"}).then(r=>r.json())`) and confirm every step is ok.
 - [ ] Confirm Vercel Web Analytics is collecting after the Monday deploy (it was enabled on the free Hobby option on 2026-12-07; the script at /08cc3b5cd800c2e8/script.js returned 404 before a fresh deploy).
 - [ ] Billing before launch (BMJ): "Manage billing" link for subscribers on the pricing page; welcome/receipt email via a free sender (after the free SMTP item). Stripe sandbox webhook "mantis-production" now exists (created by BMJ).
 - [ ] Test live: browser-side import (Word, PDF, EPUB) and Word/EPUB export, including cover and illustrations.
