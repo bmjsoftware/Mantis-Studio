@@ -20,6 +20,8 @@ Everything else that is free gets done without waiting for the owner.
 - [ ] Before payments: Stripe live keys (identity + bank), then `NEXT_PUBLIC_PAYMENTS_LIVE=1`.
 
 ## Next up (in priority order)
+- [ ] Confirm Vercel Web Analytics is collecting after the Monday deploy (it was enabled on the free Hobby option on 2026-12-07; the script at /08cc3b5cd800c2e8/script.js returned 404 before a fresh deploy).
+- [ ] Billing before launch (BMJ): "Manage billing" link for subscribers on the pricing page; welcome/receipt email via a free sender (after the free SMTP item). Stripe sandbox webhook "mantis-production" now exists (created by BMJ).
 - [ ] Test live: browser-side import (Word, PDF, EPUB) and Word/EPUB export, including cover and illustrations.
 - [ ] Book art: test covers + illustrations once Cloudflare is on; confirm no watermark and the daily cap message.
 - [ ] Deadline goal: "finish by <date>" on the Plan tab; Insights shows words per day needed (needs a `projects.deadline` column).
