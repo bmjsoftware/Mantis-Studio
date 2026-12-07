@@ -46,6 +46,8 @@ Everything else that is free gets done without waiting for the owner.
 - [ ] Accessibility, part 2: keyboard focus inside dialogs (focus trap, Escape), light-mode color contrast check.
 - [x] Remove the unused AI Gateway package (it pulled in a critical cross-spawn advisory); upgrade diff to 9 — 0 production vulnerabilities.
 - [x] Share-preview image for links on X, Bluesky, Mastodon and Discord.
+- [x] Friendly "page not found" and crash screens (reassure writers their work is saved).
+- [ ] Speed: the home page takes ~1.4s on a cold load; check image sizes and the editor mock on the landing page.
 
 ## Ideas (not scheduled yet)
 - [ ] Corkboard / plot grid view of chapters with summaries, drag to reorder (Dabble, Plottr, Scrivener).
