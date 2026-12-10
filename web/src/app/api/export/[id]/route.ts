@@ -63,6 +63,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (!planFor(profile).docxExport) {
       return NextResponse.json({ error: "Word export is available on Pro and Studio." }, { status: 402 });
     }
+    // The browser builds Word and EPUB itself, but asks here first so the plan check stays on the server.
+    if (url.searchParams.get("check") === "1") return new NextResponse(null, { status: 204 });
     const body: Paragraph[] = [
       new Paragraph({ text: p.title, heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER }),
     ];
@@ -97,6 +99,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (!planFor(profile).docxExport) {
       return NextResponse.json({ error: "Ebook export is available on Pro and Studio." }, { status: 402 });
     }
+    // The browser builds Word and EPUB itself, but asks here first so the plan check stays on the server.
+    if (url.searchParams.get("check") === "1") return new NextResponse(null, { status: 204 });
     const { buildEpub } = await import("@/lib/epub");
     // Book art: the chosen cover and each chapter's illustrations (fetched a few at a time).
     const { data: art } = await supabase

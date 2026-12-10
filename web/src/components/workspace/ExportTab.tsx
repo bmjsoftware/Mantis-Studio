@@ -15,6 +15,14 @@ export default function ExportTab({ project, chapters, docxExport }: { project: 
     setBuilding(format);
     const name = (project.title || "manuscript").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_").slice(0, 80) || "manuscript";
     const ordered = [...chapters].sort((a, b) => a.position - b.position);
+    // The server confirms the plan before anything is built here (the button lock alone is only cosmetic).
+    const allowed = await fetch(`${href(format)}&check=1`).then((r) => r.status).catch(() => 0);
+    if (allowed !== 204) {
+      setBuilding(null);
+      if (allowed === 402) return alert(format === "docx" ? "Word export is available on Pro and Studio." : "Ebook export is available on Pro and Studio.");
+      window.location.href = href(format);
+      return;
+    }
     try {
       let blob: Blob;
       if (format === "docx") {
