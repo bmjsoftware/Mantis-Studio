@@ -56,6 +56,8 @@ export default function EditorTab({ project, chapters, setChapters, entities, se
   const [activeId, setActiveId] = useState(chapters[0]?.id ?? null);
   const active = chapters.find((c) => c.id === activeId) ?? null;
   const [findOpen, setFindOpen] = useState(false);
+  // The last deleted chapter, with its history, kept so the writer can undo the delete.
+  const [deleted, setDeleted] = useState<{ chapter: Record<string, unknown>; versions: Record<string, unknown>[] } | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -111,15 +113,32 @@ export default function EditorTab({ project, chapters, setChapters, entities, se
     if (!ch) return;
     const ok = await confirm({
       title: `Delete “${ch.title || "Untitled"}”?`,
-      body: `${ch.word_count.toLocaleString()} words will be permanently deleted. This can't be undone.`,
+      body: `${ch.word_count.toLocaleString()} words will be deleted. You can undo this right after.`,
       confirmLabel: "Delete chapter",
       danger: true,
     });
     if (!ok) return;
-    await supabase.from("chapters").delete().eq("id", id);
+    // Keep a full copy (the chapter row and its History) in case this was a slip.
+    const [{ data: row }, { data: versions }] = await Promise.all([
+      supabase.from("chapters").select("*").eq("id", id).single(),
+      supabase.from("chapter_versions").select("*").eq("chapter_id", id).order("created_at", { ascending: false }).limit(30),
+    ]);
+    const { error } = await supabase.from("chapters").delete().eq("id", id);
+    if (error) return;
+    if (row) setDeleted({ chapter: row as Record<string, unknown>, versions: (versions ?? []) as Record<string, unknown>[] });
     const rest = chapters.filter((c) => c.id !== id);
     setChapters(rest);
     if (activeId === id) setActiveId(rest[0]?.id ?? null);
+  }
+
+  async function undoDelete() {
+    if (!deleted) return;
+    const { data, error } = await supabase.from("chapters").insert(deleted.chapter).select("*").single();
+    if (error || !data) return;
+    if (deleted.versions.length) await supabase.from("chapter_versions").insert(deleted.versions);
+    setChapters((prev) => [...prev, data as Chapter]);
+    setActiveId((data as Chapter).id);
+    setDeleted(null);
   }
 
   const sorted = [...chapters].sort((a, b) => a.position - b.position);
@@ -128,6 +147,18 @@ export default function EditorTab({ project, chapters, setChapters, entities, se
     : [];
 
   return (
+    <>
+      {deleted && (
+        <div role="status" className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-lg border border-line bg-panel px-4 py-2.5 text-sm shadow-lg">
+          <span>Deleted “{String(deleted.chapter.title || "Untitled")}”</span>
+          <button onClick={() => void undoDelete()} className="cursor-pointer font-medium text-accent hover:underline">
+            Undo
+          </button>
+          <button onClick={() => setDeleted(null)} className="cursor-pointer text-muted hover:text-text" aria-label="Dismiss">
+            ✕
+          </button>
+        </div>
+      )}
     <div className={`grid grid-cols-1 ${focus ? "" : "lg:grid-cols-[232px_minmax(0,1fr)_340px]"}`}>
       {/* Chapter list */}
       <aside className={`border-b border-line bg-panel/40 lg:sticky lg:top-[105px] lg:h-[calc(100vh-105px)] lg:overflow-y-auto lg:border-r lg:border-b-0 ${focus ? "hidden" : ""}`}>
@@ -200,6 +231,7 @@ export default function EditorTab({ project, chapters, setChapters, entities, se
         </div>
       )}
     </div>
+    </>
   );
 }
 
