@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Logo from "@/components/ui/Logo";
-
-const support = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "mantisstudio.app@gmail.com";
+import { SUPPORT_EMAIL as support } from "@/lib/site";
 
 const COLUMNS = [
   {

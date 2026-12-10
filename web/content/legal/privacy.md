@@ -1,6 +1,8 @@
 ﻿# Privacy Policy
 
-Effective date: {{EFFECTIVE_DATE}}
+Last updated: {{EFFECTIVE_DATE}}
+
+MANTIS Studio is operated by {{OPERATOR}}.
 
 This policy explains what MANTIS Studio collects, why, and the choices you have.
 

@@ -1,6 +1,8 @@
 ﻿# Terms of Service
 
-Effective date: {{EFFECTIVE_DATE}}
+Last updated: {{EFFECTIVE_DATE}}
+
+MANTIS Studio is operated by {{OPERATOR}}.
 
 These Terms govern your use of MANTIS Studio (the "Service"). By creating an account or using the Service you agree to them. If you don't agree, don't use the Service.
 
@@ -38,3 +40,6 @@ We may update these Terms. If a change is material we'll notify you by email or 
 
 ## 11. Contact
 Questions about these Terms: {{SUPPORT_EMAIL}}
+
+<!-- law -->
+<!-- /law -->

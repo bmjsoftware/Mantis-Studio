@@ -1,6 +1,7 @@
 import { readFile } from "fs/promises";
 import { notFound } from "next/navigation";
 import path from "path";
+import { GOVERNING_LAW, LEGAL_UPDATED, OPERATOR, SUPPORT_EMAIL } from "@/lib/site";
 
 const DOCS = { terms: "terms.md", privacy: "privacy.md" } as const;
 
@@ -66,8 +67,11 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
   const file = DOCS[doc as keyof typeof DOCS];
   if (!file) notFound();
   const md = (await readFile(path.join(process.cwd(), "content", "legal", file), "utf8"))
-    .replaceAll("{{SUPPORT_EMAIL}}", process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "mantisstudio.app@gmail.com")
-    .replaceAll("{{EFFECTIVE_DATE}}", process.env.NEXT_PUBLIC_LEGAL_EFFECTIVE_DATE || "the date you first use the Service");
+    .replaceAll("{{SUPPORT_EMAIL}}", SUPPORT_EMAIL)
+    .replaceAll("{{OPERATOR}}", OPERATOR)
+    .replaceAll("{{EFFECTIVE_DATE}}", LEGAL_UPDATED)
+    // The governing-law section only appears once the owner has confirmed the wording.
+    .replace(/<!-- law -->[\s\S]*?<!-- \/law -->\n?/, GOVERNING_LAW ? `## Governing law\n${GOVERNING_LAW}\n` : "");
   return (
     <article className="mx-auto max-w-3xl space-y-4 px-4 py-16 leading-relaxed sm:py-24">{render(md)}</article>
   );
