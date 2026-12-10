@@ -218,10 +218,28 @@ async function pickAvailableModel(provider: ProviderId, apiKey: string): Promise
   }
 }
 
+/**
+ * The shared free Groq key has a separate daily allowance per model, so when one model's day is used
+ * up MANTIS moves to the next. The writer's own key is never switched.
+ */
+export const SHARED_GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+/** Models whose daily allowance on a key is used up, until the next UTC midnight. */
+const dayFull = new Map<string, number>();
+const nextUtcMidnight = () => {
+  const d = new Date();
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+};
+/** Groq says which limit was hit: "tokens per day (TPD)" / "requests per day (RPD)" versus per minute. */
+export const isDailyLimit = (body: string) => /per day|\b(TPD|RPD)\b/i.test(body);
+export const SHARED_FULL_MESSAGE =
+  "The shared free AI is full for today. Add your own free Groq key in Settings (it takes about two minutes, no card) to keep writing now, or try again tomorrow.";
+
 interface ModelOpts {
   provider: ProviderId;
   apiKey: string;
   model?: string | null;
+  /** Shared key only: other models to try, in order, when one is rate limited. */
+  fallbacks?: string[];
   messages: { role: string; content: string }[];
   maxTokens?: number;
 }
@@ -229,7 +247,7 @@ interface ModelOpts {
 /** Send the request, swapping in an available model if the provider retired the configured one. */
 async function openModel(opts: ModelOpts, stream: boolean): Promise<Response> {
   const p = PROVIDERS[opts.provider];
-  const send = (model: string) => {
+  const send = (model: string, noReasoningParam = false) => {
     // Reasoning models (gpt-oss, o-series, qwen3) think before answering and that thinking uses the
     // token budget, so keep the thinking short and give it extra room or the answer comes back empty.
     const reasoning = /gpt-oss|qwen3|^o\d/.test(model);
@@ -241,15 +259,41 @@ async function openModel(opts: ModelOpts, stream: boolean): Promise<Response> {
         messages: opts.messages,
         temperature: 0.8,
         max_tokens: (opts.maxTokens ?? 1500) + (reasoning ? 2048 : 0),
-        ...(reasoning && opts.provider === "groq" ? { reasoning_effort: /qwen3/.test(model) ? "none" : "low" } : {}),
+        ...(reasoning && opts.provider === "groq" && !noReasoningParam ? { reasoning_effort: /qwen3/.test(model) ? "none" : "low" } : {}),
         ...(stream ? { stream: true, ...(opts.provider === "groq" ? {} : { stream_options: { include_usage: true } }) } : {}),
       }),
       signal: AbortSignal.timeout(stream ? 120_000 : 60_000),
     });
   };
   const cacheKey = `${opts.provider}:${opts.apiKey.slice(-6)}`;
-  let model = fallbackModels.get(cacheKey) || opts.model || p.defaultModel;
+  const chain = [...new Set([fallbackModels.get(cacheKey) || opts.model || p.defaultModel, ...(opts.fallbacks ?? [])])];
+  const fullKey = (m: string) => `${cacheKey}:${m}`;
+  const open = chain.filter((m) => (dayFull.get(fullKey(m)) ?? 0) < Date.now());
+  if (!open.length) throw new AiError(SHARED_FULL_MESSAGE, 429, true);
+  let model = open[0];
   let res = await send(model);
+  // Shared key: on a rate limit, or a fallback model this key can't use, try the next model in the chain
+  // straight away (each has its own allowance). A used-up day is remembered until UTC midnight.
+  for (let i = 1; opts.fallbacks?.length && !res.ok && i <= open.length; i++) {
+    const text = await res.text().catch(() => "");
+    if (res.status === 400 && /reasoning_effort/i.test(text)) {
+      res = await send(model, true);
+      i--; // same model again, without the setting it rejected
+      continue;
+    }
+    if (res.status !== 429 && !(res.status === 404 || /model_not_found|does not exist/i.test(text))) {
+      res = new Response(text, { status: res.status, headers: res.headers });
+      break;
+    }
+    if (res.status === 429 && isDailyLimit(text)) dayFull.set(fullKey(model), nextUtcMidnight());
+    if (i === open.length) {
+      if (res.status === 429 && open.every((m) => (dayFull.get(fullKey(m)) ?? 0) > Date.now())) throw new AiError(SHARED_FULL_MESSAGE, 429, true);
+      res = new Response(text, { status: res.status, headers: res.headers });
+      break;
+    }
+    model = open[i];
+    res = await send(model);
+  }
   // Rate limited (many writers share one key on the free tier): wait as the provider asks and retry,
   // up to twice and never more than ~20s in total, instead of failing the writer straight away.
   for (let attempt = 0, waited = 0; res.status === 429 && attempt < 2 && waited < 20_000; attempt++) {
@@ -276,6 +320,7 @@ async function openModel(opts: ModelOpts, stream: boolean): Promise<Response> {
   if (!res.ok) {
     // Full details go to the server log only; writers get a plain, safe message.
     console.error(`AI provider ${opts.provider} returned ${res.status}: ${body.slice(0, 500)}`);
+    if (res.status === 429 && opts.fallbacks && isDailyLimit(body)) throw new AiError(SHARED_FULL_MESSAGE, 429, true);
     if (res.status === 429) throw new AiError("The AI is busy right now. Please try again in a minute.", 429);
     if (opts.provider === "gateway") {
       throw new AiError("The built-in AI isn't available right now. Please try again later, or add your own AI key in Settings.", 503);
@@ -365,6 +410,8 @@ export class AiError extends Error {
   constructor(
     message: string,
     public status = 400,
+    /** Tell the client to point the writer at Settings to add their own key. */
+    public needsKey = false,
   ) {
     super(message);
   }

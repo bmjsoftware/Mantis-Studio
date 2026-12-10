@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { AiError, buildMessages, callModel, streamModel, stripMarkdown, type AiAction, type AiContext, type ProviderId } from "@/lib/ai";
+import { AiError, SHARED_GROQ_MODELS, buildMessages, callModel, streamModel, stripMarkdown, type AiAction, type AiContext, type ProviderId } from "@/lib/ai";
 import { decrypt } from "@/lib/crypto";
 import { autoFeaturesAllowed, currentPeriod, planFor } from "@/lib/plans";
 import { createAdminClient, getProfile, requireUser } from "@/lib/supabase/server";
@@ -118,19 +118,21 @@ export async function POST(req: Request) {
       // A rewrite must have room to return the whole passage (a full chapter can be thousands of words).
       : action === "rewrite" ? Math.min(9000, Math.max(2000, Math.ceil(String(body.text ?? "").split(/\s+/).length * 1.8) + 300))
       : 2000;
+    // The shared Groq key moves to another model (its own daily allowance) when one is full.
+    const fallbacks = usingIncluded && provider === "groq" ? SHARED_GROQ_MODELS : undefined;
     const logUsage = async (tokens: number) => {
       if (usingIncluded) await admin.rpc("add_ai_usage", { p_user: user.id, p_period: period, p_tokens: tokens });
     };
 
     // Prose answers stream word by word so writers see the AI writing instead of a spinner.
     if (body.stream === true && STREAMABLE.includes(action)) {
-      const stream = await streamModel({ provider, apiKey, model, messages, maxTokens }, (tokens) => logUsage(tokens));
+      const stream = await streamModel({ provider, apiKey, model, messages, maxTokens, fallbacks }, (tokens) => logUsage(tokens));
       return new Response(stream, {
         headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" },
       });
     }
 
-    const result = await callModel({ provider, apiKey, model, messages, maxTokens });
+    const result = await callModel({ provider, apiKey, model, messages, maxTokens, fallbacks });
     if (usingIncluded) {
       await admin.rpc("add_ai_usage", { p_user: user.id, p_period: period, p_tokens: result.tokens });
     }
@@ -139,6 +141,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ text, tokens: result.tokens, included: usingIncluded });
   } catch (e) {
     const err = e instanceof AiError ? e : new AiError("The AI request failed. Please try again.", 502);
-    return NextResponse.json({ error: err.message }, { status: err.status });
+    return NextResponse.json({ error: err.message, needsKey: err.needsKey || undefined }, { status: err.status });
   }
 }

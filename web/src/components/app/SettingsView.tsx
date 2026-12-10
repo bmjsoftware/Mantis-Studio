@@ -144,6 +144,19 @@ export default function SettingsView({
                 <KeyRound size={16} className="text-accent" /> Your AI key
                 {data.maskedKey ? <Badge tone="accent">Saved</Badge> : <Badge>Not set</Badge>}
               </div>
+              {!data.maskedKey && (
+                <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-muted">
+                  <li>
+                    Sign in free at{" "}
+                    <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                      console.groq.com/keys
+                    </a>{" "}
+                    (no card needed).
+                  </li>
+                  <li>Click “Create API Key”, give it any name, and copy the key.</li>
+                  <li>Paste it below and save. Your own key has its own daily allowance, so the AI keeps working even when the shared free AI is busy.</li>
+                </ol>
+              )}
               <AiKeyForm provider={data.aiProvider} model={data.aiModel} maskedKey={data.maskedKey} />
             </div>
           </Section>

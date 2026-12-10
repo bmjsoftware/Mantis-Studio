@@ -86,6 +86,7 @@ export default async function ProjectsPage({
           wrote100: totalWords >= 100,
           usedAi: (usage ?? []).some((u) => (u.requests ?? 0) > 0),
           hasWorldEntry: (entityCount ?? 0) > 0,
+          hasOwnKey: !!profile.ai_key_encrypted,
           atLimit: projects.length >= plan.maxProjects,
         }}
       />

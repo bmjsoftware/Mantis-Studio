@@ -8,6 +8,8 @@ export interface OnboardingState {
   wrote100: boolean;
   usedAi: boolean;
   hasWorldEntry: boolean;
+  /** The writer has their own free AI key, so they never depend on the shared daily allowance. */
+  hasOwnKey?: boolean;
   atLimit: boolean;
 }
 
@@ -32,6 +34,14 @@ export default function GettingStarted({ state }: { state: OnboardingState }) {
     { done: state.wrote100, label: "Write your first 100 words" },
     { done: state.usedAi, label: "Ask the AI to continue a scene" },
     { done: state.hasWorldEntry, label: "Add a character or place to your World Bible" },
+    {
+      done: !!state.hasOwnKey,
+      label: (
+        <a href="/app/settings#ai" className="hover:text-accent hover:underline">
+          Add your free Groq key (2 minutes, no card) so AI never runs out
+        </a>
+      ),
+    },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   if (dismissed || doneCount === steps.length) return null;
@@ -58,7 +68,7 @@ export default function GettingStarted({ state }: { state: OnboardingState }) {
           </p>
           <ul className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
             {steps.map((s) => (
-              <li key={s.label} className={`flex items-center gap-2 ${s.done ? "text-muted line-through" : ""}`}>
+              <li key={typeof s.label === "string" ? s.label : "key"} className={`flex items-center gap-2 ${s.done ? "text-muted line-through" : ""}`}>
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
                     s.done ? "border-accent bg-accent text-accent-fg" : "border-line-strong"
