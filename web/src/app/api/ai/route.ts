@@ -5,7 +5,7 @@ import { autoFeaturesAllowed, currentPeriod, planFor } from "@/lib/plans";
 import { createAdminClient, getProfile, requireUser } from "@/lib/supabase/server";
 import { includedAiCredentials } from "@/lib/env";
 
-const ACTIONS: AiAction[] = ["continue", "rewrite", "summarize", "brainstorm", "outline", "extract", "draft", "check", "ask", "autofill", "reverse_outline", "enrich", "review", "cover_prompt", "scene_prompts", "custom"];
+const ACTIONS: AiAction[] = ["continue", "rewrite", "summarize", "brainstorm", "outline", "extract", "draft", "check", "ask", "autofill", "reverse_outline", "enrich", "review", "cover_prompt", "scene_prompts", "art_look", "custom"];
 const KNOWLEDGE_ACTIONS: AiAction[] = ["continue", "rewrite", "brainstorm", "draft", "ask", "custom", "enrich", "outline"];
 const STREAMABLE: AiAction[] = ["continue", "rewrite", "brainstorm", "draft", "ask", "custom", "enrich", "summarize"];
 // Streaming answers can run longer than the default function limit on slow models.
@@ -136,7 +136,7 @@ export async function POST(req: Request) {
     if (usingIncluded) {
       await admin.rpc("add_ai_usage", { p_user: user.id, p_period: period, p_tokens: result.tokens });
     }
-    const JSON_ACTIONS: AiAction[] = ["extract", "check", "autofill", "review", "cover_prompt", "scene_prompts"];
+    const JSON_ACTIONS: AiAction[] = ["extract", "check", "autofill", "review", "cover_prompt", "scene_prompts", "art_look"];
     const text = JSON_ACTIONS.includes(action) ? result.text : stripMarkdown(result.text);
     return NextResponse.json({ text, tokens: result.tokens, included: usingIncluded });
   } catch (e) {

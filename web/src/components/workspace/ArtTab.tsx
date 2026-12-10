@@ -1,7 +1,7 @@
 "use client";
 import { Check, Download, ImagePlus, Loader2, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { ART_STYLES, fullPrompt } from "@/lib/art-styles";
+import { ART_STYLES, composeScene, fullPrompt, lookText, parseLook, type ArtLook } from "@/lib/art-styles";
 import { COVER_FONTS, type CoverFont } from "@/lib/cover-fonts";
 import { createClient } from "@/lib/supabase/client";
 import type { Chapter, Project } from "@/lib/types";
@@ -56,13 +56,52 @@ export default function ArtTab({
   const [candidates, setCandidates] = useState<{ prompt: string; seed: number }[]>([]);
   const [painted, setPainted] = useState(0);
   const [paintedIll, setPaintedIll] = useState(0);
-  const [busy, setBusy] = useState<"" | "cover" | "scenes" | "download">("");
+  const [busy, setBusy] = useState<"" | "cover" | "scenes" | "download" | "look">("");
   const [err, setErr] = useState("");
   const saved = (project.cover_style ?? {}) as Partial<CoverStyle>;
   const [cs, setCs] = useState<CoverStyle>({ font: saved.font ?? "Elegant", place: saved.place ?? "top", tone: saved.tone ?? "light", tagline: saved.tagline ?? "" });
   const ordered = useMemo(() => [...chapters].sort((a, b) => a.position - b.position), [chapters]);
   const [chapterId, setChapterId] = useState(ordered.find((c) => c.word_count > 0)?.id ?? ordered[0]?.id ?? "");
   const [count, setCount] = useState(3);
+  const [look, setLook] = useState<ArtLook | null>(((project.cover_style ?? {}) as { look?: ArtLook }).look ?? null);
+  const [lookOpen, setLookOpen] = useState(false);
+
+  /** The book as the art director reads it: the opening, then every chapter's summary in order. */
+  const bookDigest = () => {
+    const opening = ordered.find((c) => c.content.trim())?.content.slice(0, 3000) ?? "";
+    const sums = ordered.filter((c) => c.summary?.trim()).map((c) => `${c.title}: ${c.summary}`).join("\n");
+    return `${opening}${sums ? `\n\nCHAPTER SUMMARIES:\n${sums}` : ""}`;
+  };
+
+  function saveLook(next: ArtLook | null) {
+    setLook(next);
+    setProject((p) => {
+      const cover_style = { ...(p.cover_style ?? {}), look: next };
+      void supabase.from("projects").update({ cover_style }).eq("id", project.id);
+      return { ...p, cover_style };
+    });
+  }
+
+  /** Build the visual sheet once (period, place and each character's look); the writer can correct it. */
+  async function ensureLook(rebuild = false): Promise<ArtLook | null> {
+    if (look && !rebuild) return look;
+    const raw = await runAi({ action: "art_look", text: bookDigest(), context: aiContext });
+    const next = parseLook(raw);
+    if (next) saveLook(next);
+    return next ?? look;
+  }
+
+  async function rebuildLook() {
+    setBusy("look");
+    setErr("");
+    try {
+      await ensureLook(true);
+      setLookOpen(true);
+    } catch (e) {
+      setErr(e instanceof AiClientError ? e.message : "Couldn't read the book's look just now. Please try again.");
+    }
+    setBusy("");
+  }
 
   useEffect(() => {
     void supabase
@@ -80,10 +119,12 @@ export default function ArtTab({
     setBusy("cover");
     setErr("");
     try {
-      const raw = await runAi({ action: "cover_prompt", text: ordered.map((c) => c.content).join("\n\n").slice(0, 3000), instruction: direction, context: aiContext });
-      const prompt = (JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)) as { prompt?: string }).prompt?.trim();
+      const l = await ensureLook();
+      const raw = await runAi({ action: "cover_prompt", text: bookDigest(), instruction: direction, context: { ...(aiContext as object), artLook: lookText(l) } });
+      const json = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1)) as { prompt?: string; characters?: unknown };
+      const prompt = json.prompt?.trim();
       if (!prompt) throw new Error();
-      const p = fullPrompt(prompt, style);
+      const p = fullPrompt(composeScene(prompt, json.characters, l), style);
       setPainted(0);
       setCandidates(Array.from({ length: 4 }, () => ({ prompt: p, seed: seed() })));
     } catch (e) {
@@ -108,8 +149,11 @@ export default function ArtTab({
   function updateStyle(patch: Partial<CoverStyle>) {
     const next = { ...cs, ...patch };
     setCs(next);
-    setProject((p) => ({ ...p, cover_style: next }));
-    void supabase.from("projects").update({ cover_style: next }).eq("id", project.id);
+    setProject((p) => {
+      const cover_style = { ...(p.cover_style ?? {}), ...next };
+      void supabase.from("projects").update({ cover_style }).eq("id", project.id);
+      return { ...p, cover_style };
+    });
   }
 
   /** Draw the finished cover at KDP size: artwork, a soft scrim for legibility, then the typography. */
@@ -180,8 +224,9 @@ export default function ArtTab({
     setBusy("scenes");
     setErr("");
     try {
-      const raw = await runAi({ action: "scene_prompts", text: ch.content, words: count, instruction: direction, context: { ...(aiContext as object), chapterTitle: ch.title } });
-      const scenes = (JSON.parse(raw.slice(raw.indexOf("["), raw.lastIndexOf("]") + 1)) as { caption?: string; prompt?: string }[]).filter((s) => s?.prompt).slice(0, count);
+      const l = await ensureLook();
+      const raw = await runAi({ action: "scene_prompts", text: ch.content, words: count, instruction: direction, context: { ...(aiContext as object), chapterTitle: ch.title, artLook: lookText(l) } });
+      const scenes = (JSON.parse(raw.slice(raw.indexOf("["), raw.lastIndexOf("]") + 1)) as { caption?: string; prompt?: string; characters?: unknown }[]).filter((s) => s?.prompt).slice(0, count);
       if (!scenes.length) throw new Error();
       const square = style === "Picture book";
       const rows = scenes.map((s) => ({
@@ -189,7 +234,7 @@ export default function ArtTab({
         user_id: project.user_id,
         chapter_id: ch.id,
         kind: "illustration",
-        prompt: fullPrompt(String(s.prompt), style),
+        prompt: fullPrompt(composeScene(String(s.prompt), s.characters, l), style),
         seed: seed(),
         width: square ? 1280 : 1536,
         height: square ? 1280 : 1024,
@@ -260,6 +305,46 @@ export default function ArtTab({
       <input aria-label="Art direction (optional)" className="input mt-3 max-w-2xl" placeholder="Optional direction, e.g. “a lone figure on a cliff, storm coming in”" value={direction} onChange={(e) => setDirection(e.target.value)} />
       {err && <p className="mt-3 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">{err}</p>}
 
+      {/* Visual sheet: keeps every picture true to the book's period, place and people. */}
+      <section className="card mt-5 max-w-4xl p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button onClick={() => setLookOpen((o) => !o)} className="cursor-pointer text-left" aria-expanded={lookOpen}>
+            <p className="text-sm font-semibold">How your book looks {look ? `· ${look.cast.length} ${look.cast.length === 1 ? "character" : "characters"}` : ""}</p>
+            <p className="text-xs text-muted">
+              {look ? "Every cover and illustration uses this, word for word. Fix anything that's wrong and the next pictures follow it." : "MANTIS reads your book once to note its period, place and how each character looks, so pictures match the story."}
+            </p>
+          </button>
+          <span className="flex gap-2">
+            {look && (
+              <button onClick={() => setLookOpen((o) => !o)} className="btn-ghost py-1.5 text-sm">
+                {lookOpen ? "Hide" : "Edit"}
+              </button>
+            )}
+            <button onClick={() => void rebuildLook()} disabled={!!busy} className="btn-ghost py-1.5 text-sm">
+              {busy === "look" ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />} {look ? "Re-read my book" : "Read my book"}
+            </button>
+          </span>
+        </div>
+        {look && lookOpen && (
+          <div className="mt-4 space-y-3">
+            <label className="block text-xs font-medium">
+              Period and place
+              <textarea className="input mt-1 min-h-[60px] text-sm" defaultValue={look.world} onBlur={(e) => e.target.value.trim() !== look.world && saveLook({ ...look, world: e.target.value.trim().slice(0, 400) })} />
+            </label>
+            {look.cast.map((c, i) => (
+              <label key={c.name + i} className="block text-xs font-medium">
+                {c.name}
+                <textarea
+                  className="input mt-1 min-h-[52px] text-sm"
+                  defaultValue={c.look}
+                  onBlur={(e) => e.target.value.trim() !== c.look && saveLook({ ...look, cast: look.cast.map((x, j) => (j === i ? { ...x, look: e.target.value.trim().slice(0, 400) } : x)) })}
+                />
+              </label>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* Cover */}
       <section className="mt-6 grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
         <div>
@@ -327,7 +412,7 @@ export default function ArtTab({
               {busy === "cover" ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />} {busy === "cover" ? "Designing…" : "Design 4 covers"}
             </button>
           </div>
-          <p className="mt-1 text-xs text-muted">The AI reads your premise and opening, art-directs a cover for your genre, and paints four versions. Pictures take 5 to 20 seconds each.</p>
+          <p className="mt-1 text-xs text-muted">The AI reads your whole book, art-directs a cover for your genre, and paints four versions. Pictures take 5 to 20 seconds each.</p>
           {candidates.length > 0 && (
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {candidates.map((c, i) => (
