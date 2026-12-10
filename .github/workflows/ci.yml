@@ -1,10 +1,13 @@
 name: CI
 
+# The original Streamlit app. Website-only changes are checked by Web CI instead.
 on:
   push:
     branches: [main]
+    paths-ignore: ["web/**", "TODO.md", ".github/workflows/web-ci.yml", ".github/workflows/version-bump.yml", "VERSION.txt"]
   pull_request:
     branches: [main]
+    paths-ignore: ["web/**", "TODO.md", ".github/workflows/web-ci.yml", ".github/workflows/version-bump.yml", "VERSION.txt"]
 
 permissions:
   contents: read
