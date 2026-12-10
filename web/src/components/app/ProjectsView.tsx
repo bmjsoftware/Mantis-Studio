@@ -18,6 +18,7 @@ export interface ProjectSummary {
   updated_at: string;
   words: number;
   chapterCount: number;
+  cover_id?: string | null;
 }
 
 export default function ProjectsView({
@@ -91,7 +92,7 @@ export default function ProjectsView({
           <span className="flex items-center gap-3 text-sm">
             <Sparkles size={16} className="text-accent" />
             <span>
-              Continue <span className="font-semibold">{latest.title}</span>
+              Continue <span className="font-semibold">{latest.title || "Untitled"}</span>
               <span className="text-muted"> · edited {timeAgo(latest.updated_at)}</span>
             </span>
           </span>
@@ -124,6 +125,10 @@ export default function ProjectsView({
                 className="group card flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:border-line-strong"
               >
                 <div className="relative h-28 p-5" style={{ background: coverFor(p.id + p.title) }}>
+                  {p.cover_id && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={`/api/image?id=${p.cover_id}`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-[center_35%]" />
+                  )}
                   <div className="absolute inset-0 bg-[linear-gradient(transparent,rgba(0,0,0,0.35))]" />
                   {p.genre && (
                     <span className="relative rounded-full bg-black/30 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur">
@@ -132,7 +137,7 @@ export default function ProjectsView({
                   )}
                 </div>
                 <div className="flex flex-1 flex-col p-5">
-                  <h2 className="font-serif text-lg leading-snug font-semibold group-hover:text-accent">{p.title}</h2>
+                  <h2 className="font-serif text-lg leading-snug font-semibold group-hover:text-accent">{p.title || "Untitled"}</h2>
                   <p className="mt-1.5 line-clamp-2 flex-1 text-sm text-muted">{p.premise || "No premise yet."}</p>
                   <ProgressBar value={pct} className="mt-5" />
                   <div className="mt-2 flex items-center justify-between text-xs text-muted">

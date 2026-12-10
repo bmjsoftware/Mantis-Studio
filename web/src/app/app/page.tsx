@@ -25,7 +25,7 @@ export default async function ProjectsPage({
   const { data } = await supabase
     .from("projects")
     .select(
-      "id, title, genre, premise, target_words, updated_at, chapters(word_count)",
+      "id, title, genre, premise, target_words, updated_at, cover_id, chapters(word_count)",
     )
     .is("deleted_at", null)
     .order("updated_at", { ascending: false });
@@ -35,6 +35,7 @@ export default async function ProjectsPage({
     return {
       id: p.id,
       title: p.title,
+      cover_id: p.cover_id ?? null,
       genre: p.genre,
       premise: p.premise,
       target_words: p.target_words,

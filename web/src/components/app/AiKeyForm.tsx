@@ -17,15 +17,16 @@ export default function AiKeyForm({ provider, model, maskedKey }: { provider: st
   return (
     <form action={submit} className="mt-5 grid gap-4 sm:grid-cols-[160px_1fr_200px]">
       <div>
-        <label className="label">Provider</label>
-        <select name="provider" className="input" value={prov} onChange={(e) => setProv(e.target.value)}>
+        <label className="label" htmlFor="ai-provider">Provider</label>
+        <select id="ai-provider" name="provider" className="input" value={prov} onChange={(e) => setProv(e.target.value)}>
           <option value="groq">Groq</option>
           <option value="openai">OpenAI</option>
         </select>
       </div>
       <div>
-        <label className="label">API key {maskedKey && <span className="normal-case">(saved: {maskedKey})</span>}</label>
+        <label className="label" htmlFor="ai-key">API key {maskedKey && <span className="normal-case">(saved: {maskedKey})</span>}</label>
         <input
+          id="ai-key"
           name="apiKey"
           type="password"
           autoComplete="off"
@@ -34,8 +35,8 @@ export default function AiKeyForm({ provider, model, maskedKey }: { provider: st
         />
       </div>
       <div>
-        <label className="label">Model (optional)</label>
-        <input aria-label="Model (optional)" name="model" className="input" defaultValue={model} placeholder={prov === "groq" ? "openai/gpt-oss-120b" : "gpt-4o-mini"} />
+        <label className="label" htmlFor="ai-model">Model (optional)</label>
+        <input id="ai-model" name="model" className="input" defaultValue={model} placeholder={prov === "groq" ? "openai/gpt-oss-120b" : "gpt-4o-mini"} />
       </div>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
         <button type="submit" disabled={pending} className="btn-primary">

@@ -1,4 +1,4 @@
-import { BookOpen, Feather, Sparkles, Users } from "lucide-react";
+import { Bell, BookOpen, Feather, Sparkles, Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import Badge from "@/components/ui/Badge";
 import { compact, timeAgo } from "@/lib/format";
@@ -17,12 +17,15 @@ export default async function AdminPage() {
 
   const db = createAdminClient();
   const period = currentPeriod();
-  const [profiles, projectCount, chapters, usage] = await Promise.all([
+  const [profiles, projectCount, chapters, usage, authUsers] = await Promise.all([
     db.from("profiles").select("id, email, plan, is_admin, subscription_status, created_at").order("created_at", { ascending: false }),
     db.from("projects").select("id", { count: "exact", head: true }),
     db.from("chapters").select("word_count"),
     db.from("ai_usage").select("tokens, requests").eq("period", period),
+    // The paid-plan waitlist lives in each user's metadata ("Coming soon · Notify me").
+    db.auth.admin.listUsers({ perPage: 1000 }),
   ]);
+  const waiting = (authUsers.data?.users ?? []).map((u) => u.user_metadata?.waitlist).filter((w): w is string => w === "pro" || w === "studio");
 
   const people = profiles.data ?? [];
   const byPlan = { free: 0, pro: 0, studio: 0 } as Record<string, number>;
@@ -37,6 +40,7 @@ export default async function AdminPage() {
     { icon: Users, label: "Users", value: compact(people.length), sub: `${byPlan.free} free · ${byPlan.pro} pro · ${byPlan.studio} studio` },
     { icon: Sparkles, label: "Est. monthly revenue", value: `$${mrr}`, sub: "at monthly list prices" },
     { icon: BookOpen, label: "Projects", value: compact(projectCount.count ?? 0), sub: `${compact(words)} words written` },
+    { icon: Bell, label: "Waitlist", value: compact(waiting.length), sub: `${waiting.filter((w) => w === "pro").length} pro · ${waiting.filter((w) => w === "studio").length} studio` },
     { icon: Feather, label: "AI this month", value: compact(tokens), sub: `${compact(requests)} requests (included AI)` },
   ];
 
@@ -50,7 +54,7 @@ export default async function AdminPage() {
         <Badge tone="accent">Only visible to admins</Badge>
       </div>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         {stats.map((s) => (
           <div key={s.label} className="card p-5">
             <div className="flex items-center gap-2 text-xs text-muted">

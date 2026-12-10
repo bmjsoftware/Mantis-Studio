@@ -82,7 +82,11 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
   });
   const [aiBusy, setAiBusy] = useState(false);
   const [aiErr, setAiErr] = useState("");
-  const [chapterCount, setChapterCount] = useState(20);
+  // Remember the chapter count across reloads by reading it back from the saved outline.
+  const [chapterCount, setChapterCount] = useState(() => {
+    const n = parseOutline(project.outline).length;
+    return n >= 3 && n <= 60 ? n : 20;
+  });
 
   // Outline revision (original MANTIS "Revision Tools"): reviewed before it's applied, with undo.
   const [reviseStyle, setReviseStyle] = useState("Raise the stakes");

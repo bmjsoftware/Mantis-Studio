@@ -2,11 +2,11 @@ import type { NextConfig } from "next";
 
 /**
  * Content-Security-Policy: only our own site, Supabase (data and sign-in) and Stripe (checkout
- * redirects) may load scripts, connect or frame. Shipped as Report-Only first: the browser logs
- * anything it would block, nothing is blocked. Switch CSP_ENFORCE to true once a live check
- * shows no violations in the console.
+ * redirects) may load scripts, connect or frame. Every outside API (Groq, Cloudflare, Gemini) is called from
+ * the server, so the browser never needs them. Set CSP_ENFORCE to false to go back to Report-Only
+ * if a live check ever shows something blocked.
  */
-const CSP_ENFORCE = false;
+const CSP_ENFORCE = true;
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
@@ -23,6 +23,7 @@ const csp = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   experimental: {
     // Manuscript imports are uploaded through a server action; allow novel-sized files.
     serverActions: { bodySizeLimit: "8mb" },

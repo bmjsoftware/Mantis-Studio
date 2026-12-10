@@ -5,6 +5,13 @@ import { autoFeaturesAllowed, planFor } from "@/lib/plans";
 import { getProfile, requireUser } from "@/lib/supabase/server";
 import type { Chapter, Entity, EntityLink, Project } from "@/lib/types";
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const { supabase } = await requireUser();
+  const { data } = await supabase.from("projects").select("title").eq("id", id).maybeSingle();
+  return { title: data?.title?.trim() || "Untitled" };
+}
+
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, user } = await requireUser();
