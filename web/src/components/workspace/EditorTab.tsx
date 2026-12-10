@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mentionedIn } from "@/lib/world-context";
+import { isSubstitution } from "@/lib/fix-guard";
 import { applyScan, parseScan, planIsEmpty, planScan, undoScan, type AppliedScan, type ScanPlan } from "./canonScan";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { createClient } from "@/lib/supabase/client";
@@ -207,6 +208,8 @@ type AiMode = "draft" | "rewrite" | "canon" | "ask";
 type Suggestion = { name: string; category: EntityCategory; description: string; aliases?: string[]; existingId?: string; newFacts?: string[]; newAliases?: string[] };
 /** Word count each chapter had at its last canon scan (kept across chapter switches). */
 const scannedWords = new Map<string, number>();
+/** Word count when each chapter was first opened or last auto-fixed: fixes only follow new writing, never an untouched import. */
+const fixedWords = new Map<string, number>();
 /** Treat these chapters as already scanned (e.g. while the import organizer reads them). */
 export function markChaptersScanned(chapters: Chapter[]) {
   for (const c of chapters) scannedWords.set(c.id, c.word_count);
@@ -434,6 +437,7 @@ function ChapterEditor({
   entitiesRef.current = entities;
   const projectRef = useRef(project);
   projectRef.current = project;
+  if (!fixedWords.has(chapter.id)) fixedWords.set(chapter.id, chapter.word_count);
   if (!scannedWords.has(chapter.id)) scannedWords.set(chapter.id, chapter.summary.trim() ? chapter.word_count : 0);
 
   async function saveScan(plan: ScanPlan) {
@@ -467,7 +471,11 @@ function ChapterEditor({
         if (!planIsEmpty(plan)) setAutoLog(await saveScan(plan));
         await autoFillPlan();
       }
-      if (autoFixOn) await autoFix();
+      // Auto-fix only checks what the writer has newly typed this session, never an untouched (e.g. imported) chapter.
+      if (autoFixOn && words - (fixedWords.get(chapter.id) ?? words) >= 150) {
+        fixedWords.set(chapter.id, words);
+        await autoFix();
+      }
       setAutoState("idle");
     } catch (e) {
       // Out of AI for the month: pause automatic updates for this session instead of failing on every pause.
@@ -483,6 +491,7 @@ function ChapterEditor({
   // renamed place) in place. A History copy is saved first, every change is listed, and Undo reverts them.
   const autoFixOn = autoAllowed && project.auto_fix !== false;
   const [fixLog, setFixLog] = useState<{ quote: string; fix: string; problem: string }[] | null>(null);
+  const [fixIdeas, setFixIdeas] = useState<{ quote: string; fix: string; problem: string }[]>([]);
 
   async function autoFix() {
     const before = latest.current;
@@ -499,11 +508,14 @@ function ChapterEditor({
     const safe = issues.filter(
       (i) => i.quote.trim().length >= 3 && i.quote.length <= 400 && i.fix.trim() && i.fix !== i.quote && i.fix.length <= i.quote.length * 2 + 120 && count(before.content, i.quote) === 1,
     );
-    if (!safe.length) return;
+    // Only word swaps are applied by themselves; anything that adds detail (a date, a clause) is suggested instead.
+    setFixIdeas(safe.filter((i) => !isSubstitution(i.quote, i.fix)).map(({ quote, fix, problem }) => ({ quote, fix, problem })));
+    const swaps = safe.filter((i) => isSubstitution(i.quote, i.fix));
+    if (!swaps.length) return;
     // The writer may have typed while the AI was reading: apply to the latest text, and skip any passage that changed.
     let next = latest.current.content;
     const applied: { quote: string; fix: string; problem: string }[] = [];
-    for (const i of safe) {
+    for (const i of swaps) {
       if (count(next, i.quote) !== 1) continue;
       next = next.replace(i.quote, () => i.fix);
       applied.push({ quote: i.quote, fix: i.fix, problem: i.problem });
@@ -527,6 +539,16 @@ function ChapterEditor({
     setFixLog(null);
   }
 
+  function applyIdea(idea: { quote: string; fix: string; problem: string }) {
+    const cur = latest.current.content;
+    if (cur.split(idea.quote).length - 1 === 1) {
+      const next = cur.replace(idea.quote, () => idea.fix);
+      loggedWords.current += countWords(next) - latest.current.word_count;
+      set("content", next);
+    }
+    setFixIdeas((list) => list.filter((x) => x !== idea));
+  }
+
   async function setAutoFix(on: boolean) {
     setProject((prev) => ({ ...prev, auto_fix: on }));
     await supabase.from("projects").update({ auto_fix: on }).eq("id", project.id);
@@ -548,7 +570,6 @@ function ChapterEditor({
     if (blank(p.genre) && str(json.genre)) patch.genre = str(json.genre).slice(0, 100);
     if (blank(p.premise) && str(json.premise)) patch.premise = str(json.premise).slice(0, 4000);
     if (blank(p.style_guide) && str(json.style_guide)) patch.style_guide = str(json.style_guide).slice(0, 4000);
-    if (blank(projectRef.current.canon_rules) && str(json.canon_rules)) patch.canon_rules = str(json.canon_rules).slice(0, 4000);
     if (!Object.keys(patch).length) return;
     const { error } = await supabase.from("projects").update(patch).eq("id", p.id);
     if (!error) setProject((prev) => ({ ...prev, ...patch }));
@@ -982,6 +1003,27 @@ function ChapterEditor({
                     <span className="line-through decoration-danger/60">{f.quote.length > 90 ? `${f.quote.slice(0, 90)}…` : f.quote}</span> →{" "}
                     <span className="text-text/90">{f.fix.length > 90 ? `${f.fix.slice(0, 90)}…` : f.fix}</span>
                     {f.problem && <span className="block text-muted/80">{f.problem}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {fixIdeas.length > 0 && (
+            <div className="mt-3 rounded-lg border border-line bg-panel px-3 py-2 text-[11px]" role="status">
+              <p className="flex items-center justify-between gap-2 font-medium text-text">
+                <span>Possible continuity {fixIdeas.length === 1 ? "slip" : "slips"} (not changed)</span>
+                <button onClick={() => setFixIdeas([])} className="cursor-pointer text-muted hover:text-text" aria-label="Dismiss suggestions">
+                  ✕
+                </button>
+              </p>
+              <ul className="mt-1 space-y-1.5 text-muted">
+                {fixIdeas.map((f, i) => (
+                  <li key={i}>
+                    {f.problem && <span className="block text-text/90">{f.problem}</span>}
+                    <span className="line-through decoration-danger/60">{f.quote.length > 90 ? `${f.quote.slice(0, 90)}…` : f.quote}</span> → {f.fix.length > 90 ? `${f.fix.slice(0, 90)}…` : f.fix}{" "}
+                    <button onClick={() => applyIdea(f)} className="cursor-pointer font-medium text-accent hover:underline">
+                      Apply
+                    </button>
                   </li>
                 ))}
               </ul>
