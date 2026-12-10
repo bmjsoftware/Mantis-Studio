@@ -11,10 +11,23 @@ const BUCKET = "book-art";
  * same file, page views and exports never repaint, and nothing is paid for twice.
  * The caller must already have checked the writer may see this picture.
  */
-export async function imageFor(userId: string, raw: Partial<ImageSpec>, beforePainting?: () => Promise<void>) {
+/** Where a picture is stored: the writer's own folder, named by a fingerprint of its settings. */
+export function artPath(userId: string, raw: Partial<ImageSpec>): string {
   const spec = clampSpec(raw);
   const key = createHash("sha256").update(`${spec.prompt}\n${spec.seed}\n${spec.width}x${spec.height}`).digest("hex").slice(0, 40);
-  const path = `${userId}/${key}`;
+  return `${userId}/${key}`;
+}
+
+/** Delete stored pictures from the writer's own folder (unchosen cover options, deleted or redrawn art). */
+export async function forgetImages(userId: string, specs: Partial<ImageSpec>[]) {
+  if (!specs.length) return;
+  const { error } = await createAdminClient().storage.from(BUCKET).remove(specs.map((s) => artPath(userId, s)));
+  if (error) console.error("Deleting book art failed", error.message);
+}
+
+export async function imageFor(userId: string, raw: Partial<ImageSpec>, beforePainting?: () => Promise<void>) {
+  const spec = clampSpec(raw);
+  const path = artPath(userId, spec);
   const admin = createAdminClient();
   const { data } = await admin.storage.from(BUCKET).download(path);
   if (data) return { bytes: await data.arrayBuffer(), type: data.type || "image/png" };

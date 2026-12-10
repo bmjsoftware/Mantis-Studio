@@ -61,3 +61,30 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Image failed." }, { status: e instanceof ImageError ? e.status : 502 });
   }
 }
+
+/**
+ * Delete stored pictures the writer no longer uses: { specs: [{ prompt, seed, width, height }] }.
+ * Only the writer's own folder is touched, and a picture still saved as a cover or illustration is kept.
+ */
+export async function DELETE(req: Request) {
+  const { supabase, user } = await requireUser();
+  if (!user) return NextResponse.json({ error: "Please log in." }, { status: 401 });
+  const body = await req.json().catch(() => null);
+  const specs = (Array.isArray(body?.specs) ? body.specs : []).slice(0, 12).map((s: Record<string, unknown>) =>
+    clampSpec({ prompt: String(s?.prompt ?? ""), seed: Number(s?.seed), width: Number(s?.width), height: Number(s?.height) }),
+  );
+  const unused = [];
+  for (const s of specs.filter((s: { prompt: string }) => s.prompt.trim())) {
+    const { count } = await supabase
+      .from("book_images")
+      .select("id", { count: "exact", head: true })
+      .eq("prompt", s.prompt)
+      .eq("seed", s.seed)
+      .eq("width", s.width)
+      .eq("height", s.height);
+    if (!count) unused.push(s);
+  }
+  const { forgetImages } = await import("@/lib/art-store");
+  await forgetImages(user.id, unused);
+  return NextResponse.json({ deleted: unused.length });
+}

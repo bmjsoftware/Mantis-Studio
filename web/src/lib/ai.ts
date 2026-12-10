@@ -234,7 +234,8 @@ async function pickAvailableModel(provider: ProviderId, apiKey: string): Promise
  * The shared free Groq key has a separate daily allowance per model, so when one model's day is used
  * up MANTIS moves to the next. The writer's own key is never switched.
  */
-export const SHARED_GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"];
+// Checked against console.groq.com/docs/models on 2026-12-10; each has its own free daily allowance.
+export const SHARED_GROQ_MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "llama-3.3-70b-versatile", "openai/gpt-oss-20b"];
 /** Models whose daily allowance on a key is used up, until the next UTC midnight. */
 const dayFull = new Map<string, number>();
 const nextUtcMidnight = () => {

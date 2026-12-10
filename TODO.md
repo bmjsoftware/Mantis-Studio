@@ -32,7 +32,6 @@ Everything else that is free gets done without waiting for the owner.
 - [ ] Test live: browser-side import (Word, PDF, EPUB) and Word/EPUB export, including cover and illustrations.
 - [ ] Deadline goal: "finish by <date>" on the Plan tab; Insights shows words per day needed (needs a `projects.deadline` column).
 - [ ] Beta-reader share links: read-only link to chosen chapters, readers leave comments (Reedsy/Novlr parity).
-- [ ] Delete stored pictures from the book-art bucket when an illustration or cover is deleted.
 - [ ] Check Netlify's official function limits (docs, not blogs) for the free bridge host; report to BMJ.
 - [ ] Mobile pass on the workspace (editor, AI panel, tabs) at phone width; make the dev preview work without database keys.
 - [ ] Remove the leftover test books ("QA Test Book", "The Salt Orchard") from the admin account — ask the owner first.
@@ -102,6 +101,9 @@ Reviewed every week (at least 10). One line each: what they're strong at, what M
 - [x] Polish: "Untitled" on cards, chosen cover on dashboard cards, book title in the browser tab, outline chapter count kept after reload, labelled Settings fields, waitlist count in Admin, CSP enforced, no X-Powered-By.
 - [x] More accurate book art: a per-book visual sheet (period, place, each character's look) the writer can edit, reused word for word in every cover and illustration prompt; covers read the whole book; no garbled lettering. Tested live with the real models.
 - [x] The old Streamlit CI no longer runs (and fails) on website-only pushes.
+- [x] Stored pictures are deleted when an illustration is deleted or redrawn, and unchosen cover options are cleaned up (pictures still saved are never removed).
+- [x] Shared AI fallback models checked against Groq docs (all exist, 200K tokens a day each on the free plan); llama-3.3-70b-versatile added as a fourth allowance.
+- [x] Tests: 31 (plans and export lock, daily caps, picture storage paths, AI fallback, auto-fix guard, outline matching, visual sheet).
 - [x] Book art end to end in production: 1200x1920 cover in 8.2 s, no watermark, 4 options, cover chosen and typeset, illustrations painted.
 - Week of 2026-12-01: Vercel relinked after the repo moved to bmjsoftware; browser-side import and Word/EPUB export; daily caps on shared AI and pictures; paid plans show "Coming soon · Notify me"; privacy policy covers analytics and book art; italics and bold; book art (typeset covers, illustrations, Cloudflare provider, stored pictures); auto-refreshing summaries; save protection (retries, crash copy, two-device detection); Trash; relationship map; outline revision; improve-whole-chapter with changes view; automatic World Bible and continuity fixes; Knowledge Base; Insights.
 

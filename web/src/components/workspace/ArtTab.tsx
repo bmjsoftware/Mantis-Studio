@@ -29,6 +29,10 @@ interface CoverStyle {
 const COVER = { width: 1200, height: 1920 };
 const OUT = { width: 1600, height: 2560 };
 const seed = () => Math.floor(Math.random() * 2_000_000_000);
+/** Free the storage of pictures no longer used (the server keeps any that are still saved). */
+const forget = (specs: { prompt: string; seed: number; width: number; height: number }[]) => {
+  if (specs.length) void fetch("/api/image", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ specs }) }).catch(() => {});
+};
 const previewSrc = (prompt: string, s: number, w: number, h: number) =>
   `/api/image?${new URLSearchParams({ prompt, seed: String(s), width: String(w), height: String(h) })}`;
 
@@ -126,6 +130,7 @@ export default function ArtTab({
       if (!prompt) throw new Error();
       const p = fullPrompt(composeScene(prompt, json.characters, l), style);
       setPainted(0);
+      forget(candidates.map((c) => ({ ...c, ...COVER })));
       setCandidates(Array.from({ length: 4 }, () => ({ prompt: p, seed: seed() })));
     } catch (e) {
       setErr(e instanceof AiClientError ? e.message : "Couldn't design a cover just now. Please try again.");
@@ -143,6 +148,7 @@ export default function ArtTab({
     setImages((list) => [...list, data as BookImage]);
     await supabase.from("projects").update({ cover_id: data.id }).eq("id", project.id);
     setProject((p) => ({ ...p, cover_id: data.id }));
+    forget(candidates.filter((x) => x.seed !== c.seed).map((x) => ({ ...x, ...COVER })));
     setCandidates([]);
   }
 
@@ -252,12 +258,18 @@ export default function ArtTab({
   async function redraw(img: BookImage) {
     const s = seed();
     const { error } = await supabase.from("book_images").update({ seed: s }).eq("id", img.id);
-    if (!error) setImages((list) => list.map((i) => (i.id === img.id ? { ...i, seed: s } : i)));
+    if (!error) {
+      setImages((list) => list.map((i) => (i.id === img.id ? { ...i, seed: s } : i)));
+      forget([img]);
+    }
   }
 
   async function remove(img: BookImage) {
     const { error } = await supabase.from("book_images").delete().eq("id", img.id);
-    if (!error) setImages((list) => list.filter((i) => i.id !== img.id));
+    if (!error) {
+      setImages((list) => list.filter((i) => i.id !== img.id));
+      forget([img]);
+    }
   }
 
   async function saveCaption(img: BookImage, caption: string) {
