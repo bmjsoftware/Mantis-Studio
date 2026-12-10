@@ -1,4 +1,5 @@
 "use client";
+import { normTitle, parseOutline } from "@/lib/outline";
 import { BookOpen, Feather, ListPlus, ListTree, Loader2, ScrollText, ShieldAlert, SlidersHorizontal, Sparkles, Trash2, type LucideIcon } from "lucide-react";
 import { useRef, useState, useTransition } from "react";
 import { deleteProject } from "@/app/app/actions";
@@ -38,17 +39,7 @@ const DIALS = [
   { key: "mood", label: "Mood", low: "lighter", high: "darker, tenser", lowShort: "Light", highShort: "Dark" },
 ];
 
-/** Parse "Chapter 3: Title — beat" lines from an outline. */
-export function parseOutline(outline: string): { title: string; beat: string }[] {
-  const out: { title: string; beat: string }[] = [];
-  for (const line of outline.split(/\r?\n/)) {
-    const m = line.match(/^\s*(?:#+\s*)?(?:chapter|ch\.?)\s*(\d+)\s*[:.\-–—]\s*(.+)$/i);
-    if (!m) continue;
-    const [title, ...rest] = m[2].split(/\s+[—–-]\s+/);
-    out.push({ title: title.trim().replace(/\*+/g, ""), beat: rest.join(" — ").trim() });
-  }
-  return out;
-}
+export { normTitle, parseOutline };
 
 function Panel({
   icon: Icon,
@@ -225,8 +216,8 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
   }
 
   const parsed = parseOutline(project.outline);
-  const existingTitles = new Set(chapters.map((c) => c.title.toLowerCase()));
-  const newFromOutline = parsed.filter((p) => !existingTitles.has(p.title.toLowerCase()));
+  const existingTitles = new Set(chapters.map((c) => normTitle(c.title)));
+  const newFromOutline = parsed.filter((p) => !existingTitles.has(normTitle(p.title)));
 
   async function createChaptersFromOutline() {
     setCreating(true);
