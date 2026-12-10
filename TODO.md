@@ -27,7 +27,7 @@ Everything else that is free gets done without waiting for the owner.
 - [ ] Governing-law clause in the Terms: wording drafted (Ontario, Canada) and hidden until the owner confirms the province (GOVERNING_LAW in web/src/lib/site.ts).
 - [ ] After the Monday deploy: run the billing self-test (signed in as admin in Chrome: `await fetch("/api/stripe/selftest",{method:"POST"}).then(r=>r.json())`) and confirm every step is ok.
 - [ ] Confirm Vercel Web Analytics is collecting after the Monday deploy (it was enabled on the free Hobby option on 2026-12-07; the script at /08cc3b5cd800c2e8/script.js returned 404 before a fresh deploy).
-- [ ] Billing before launch (BMJ): "Manage billing" link for subscribers on the pricing page; welcome/receipt email via a free sender (after the free SMTP item). Stripe sandbox webhook "mantis-production" now exists (created by BMJ).
+- [ ] Billing before launch (BMJ): "Manage billing" link for subscribers on the pricing page; welcome/receipt email (SMTP now works). Stripe sandbox webhook "mantis-production" now exists (created by BMJ).
 - [ ] Test live: browser-side import (Word, PDF, EPUB) and Word/EPUB export, including cover and illustrations.
 - [ ] Deadline goal: "finish by <date>" on the Plan tab; Insights shows words per day needed (needs a `projects.deadline` column).
 - [ ] Beta-reader share links: read-only link to chosen chapters, readers leave comments (Reedsy/Novlr parity).
@@ -37,7 +37,7 @@ Everything else that is free gets done without waiting for the owner.
 - [ ] Remove the leftover test books ("QA Test Book", "The Salt Orchard") from the admin account — ask the owner first.
 
 ## From the audit (2026-12-06)
-- [ ] HIGH — Email sending (BMJ is setting Gmail SMTP: smtp.gmail.com:587, sender bmjsoftware@gmail.com; owner pastes the app password; Gmail caps about 500 emails a day, so move to Resend/Brevo if sign-ups grow): Supabase's built-in sender only allows a few emails an hour, so sign-up confirmations and password resets will fail once real people arrive. Set up a free SMTP sender (Resend free 3,000/month or Brevo free 300/day) in Supabase → Auth → SMTP. Owner pastes the SMTP password/key.
+- [x] Email sending: Gmail SMTP live on 2026-12-10 (smtp.gmail.com:587, sender bmjsoftware@gmail.com, "MANTIS Studio"); recovery email tested by BMJ. Gmail caps about 500 emails a day: move to Resend or Brevo (free) if sign-ups grow.
 - [ ] Bot protection on sign-up: Cloudflare Turnstile (free) through Supabase Auth's captcha setting.
 - [x] Content-Security-Policy added in Report-Only mode (logs, doesn't block), plus HSTS.
 - [x] CSP enforced (every outside API is called from the server, never the browser); X-Powered-By header removed.
