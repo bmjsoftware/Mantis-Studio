@@ -4,7 +4,8 @@ export const OPERATOR = "BMJ Software";
 /** Shown as "Last updated" on the Privacy Policy and Terms. Change it whenever either document changes. */
 export const LEGAL_UPDATED = "December 10, 2026";
 /**
- * Governing-law clause for the Terms. Left empty until the owner confirms the province, so nothing is
- * published that the business hasn't agreed to. The section is hidden while this is empty.
+ * Governing-law clause for the Terms (province confirmed by the owner on 2026-12-10: Ontario).
+ * Leave it empty to hide the section.
  */
-export const GOVERNING_LAW = "";
+export const GOVERNING_LAW =
+  "These Terms are governed by the laws of the Province of Ontario and the federal laws of Canada that apply there. Any dispute will be heard in the courts of Ontario, unless the law where you live gives you the right to bring it in your local courts.";

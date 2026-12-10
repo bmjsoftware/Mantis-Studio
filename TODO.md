@@ -24,7 +24,7 @@ Everything else that is free gets done without waiting for the owner.
 - [ ] After the Monday deploy, test the shared-AI fallback live: one AI request works; check that qwen/qwen3.8-27b and openai/gpt-oss-20b exist on the shared key (GET https://api.groq.com/openai/v1/models). Fix the names in SHARED_GROQ_MODELS if Groq renamed them.
 - [ ] After the Monday deploy, Art tab: "Read my book" builds the visual sheet; Design 4 covers and Illustrate this chapter use it.
 - [ ] Chapter Trash (BMJ approved): add chapters.deleted_at (nullable) + index in Supabase (SQL editor, additive only), filter deleted chapters out of every chapter query (workspace, export, AI context, Insights, Library), and add the chapters to the Trash page with Restore. Undo-after-delete already ships.
-- [ ] Governing-law clause in the Terms: wording drafted (Ontario, Canada) and hidden until the owner confirms the province (GOVERNING_LAW in web/src/lib/site.ts).
+- [x] Governing-law clause in the Terms: Ontario, Canada (owner confirmed 2026-12-10).
 - [ ] After the Monday deploy: run the billing self-test (signed in as admin in Chrome: `await fetch("/api/stripe/selftest",{method:"POST"}).then(r=>r.json())`) and confirm every step is ok.
 - [ ] Confirm Vercel Web Analytics is collecting after the Monday deploy (it was enabled on the free Hobby option on 2026-12-07; the script at /08cc3b5cd800c2e8/script.js returned 404 before a fresh deploy).
 - [ ] Billing before launch (BMJ): "Manage billing" link for subscribers on the pricing page; welcome/receipt email (SMTP now works). Stripe sandbox webhook "mantis-production" now exists (created by BMJ).
