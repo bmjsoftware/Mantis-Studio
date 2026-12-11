@@ -9,7 +9,7 @@ BMJ Software session.
 - One push to `main` per week. Work in between is committed locally, not pushed.
 - Rebase on the bot's "Bump version" commit before pushing.
 - Every week: compare MANTIS against at least 10 competitors (see "Competitor watch") and keep improving.
-- Commits use BigManJer <bmjsoftware@gmail.com>.
+- Commits use BigManJer <bmjsoftware@gmail.com>. No Co-Authored-By, "Generated with" or other Claude/AI attribution line in commits or PRs (owner decision 2026-12-11; never rewrite older pushed commits that have one).
 
 ## Owner-only (secrets, passwords, money)
 Everything else that is free gets done without waiting for the owner.
