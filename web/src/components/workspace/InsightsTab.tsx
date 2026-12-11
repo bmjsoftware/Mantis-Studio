@@ -1,6 +1,7 @@
 "use client";
-import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Gauge, Loader2, Sparkles, Telescope } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, Circle, Gauge, Loader2, Sparkles, Telescope } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { deadlinePace, localToday } from "@/lib/deadline";
 import { computeInsights, type InsightTarget } from "@/lib/insights";
 import { createClient } from "@/lib/supabase/client";
 import type { Chapter, Entity, Project } from "@/lib/types";
@@ -32,6 +33,8 @@ export default function InsightsTab({
   const [review, setReview] = useState<ReviewItem[] | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [reviewErr, setReviewErr] = useState("");
+  const [dailyGoal, setDailyGoal] = useState(0);
+  const pace = deadlinePace(ins.totalWords, ins.target, project.deadline, localToday(), dailyGoal);
 
   useEffect(() => {
     const from = new Date(Date.now() - 13 * 86400000).toISOString().slice(0, 10);
@@ -40,6 +43,12 @@ export default function InsightsTab({
       .select("day, words")
       .gte("day", from)
       .then(({ data }) => setDays((data ?? []) as { day: string; words: number }[]));
+    void supabase
+      .from("profiles")
+      .select("daily_goal")
+      .eq("id", project.user_id)
+      .maybeSingle()
+      .then(({ data }) => setDailyGoal(Number((data as { daily_goal?: number } | null)?.daily_goal) || 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -107,6 +116,32 @@ export default function InsightsTab({
             <p className="text-[11px] text-muted">{t.sub}</p>
           </div>
         ))}
+      </div>
+
+      {/* Finish-by goal */}
+      <div className="card mt-3 flex flex-wrap items-center gap-3 p-4" aria-live="polite">
+        <CalendarClock size={18} className={`shrink-0 ${pace.status === "overdue" || pace.status === "push" ? "text-danger" : "text-accent"}`} />
+        {pace.status === "none" ? (
+          <p className="min-w-0 flex-1 text-sm text-muted">Want a finish date? Set one on the Plan tab and this shows the words a day you need.</p>
+        ) : (
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium">
+              {pace.status === "steady" || pace.status === "push" || pace.status === "today" ? (
+                <>
+                  <span className="text-lg font-semibold tabular-nums">{pace.perDay.toLocaleString()}</span> words a day
+                </>
+              ) : (
+                pace.text
+              )}
+            </p>
+            {pace.status !== "done" && pace.status !== "overdue" && <p className="text-xs text-muted">{pace.text}</p>}
+          </div>
+        )}
+        {(pace.status === "none" || pace.status === "overdue") && (
+          <button onClick={() => goTo("plan")} className="btn-quiet h-8 px-3 text-sm">
+            {pace.status === "none" ? "Set a date" : "Change the date"}
+          </button>
+        )}
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">

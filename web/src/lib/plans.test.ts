@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { artPath } from "./art-store";
+import { artPath, uniqueSpecs } from "./art-store";
 import { autoFeaturesAllowed, getPlan, planFor } from "./plans";
 import { countToday, DAILY_AI_REQUESTS, DAILY_PICTURES, usedToday } from "./quota";
 
@@ -38,5 +38,10 @@ describe("stored pictures", () => {
     expect(artPath("user-1", spec)).toMatch(/^user-1\/[0-9a-f]{40}$/);
     expect(artPath("user-1", spec)).toBe(artPath("user-1", { ...spec }));
     expect(artPath("user-1", { ...spec, seed: 8 })).not.toBe(artPath("user-1", spec));
+  });
+  it("deletes a picture listed twice only once", () => {
+    const a = { prompt: "a lighthouse", seed: 1, width: 1200, height: 1920 };
+    const b = { ...a, seed: 2 };
+    expect(uniqueSpecs("user-1", [a, { ...a }, b])).toEqual([a, b]);
   });
 });

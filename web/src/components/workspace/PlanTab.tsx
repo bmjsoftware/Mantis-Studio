@@ -306,7 +306,7 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
                 </label>
                 <input id="p-genre" className="input" value={project.genre} onChange={(e) => set("genre", e.target.value)} />
               </div>
-              <div className="sm:col-span-4">
+              <div className="sm:col-span-2">
                 <label className="label" htmlFor="p-author">
                   Author / pen name
                 </label>
@@ -325,6 +325,22 @@ export default function PlanTab({ project, setProject, chapters, setChapters, ai
                   value={project.target_words}
                   onChange={(e) => set("target_words", Math.max(1000, Number(e.target.value) || 80000))}
                 />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="label" htmlFor="p-deadline">
+                  Finish by <span className="font-normal text-muted">(optional)</span>
+                </label>
+                <input
+                  id="p-deadline"
+                  type="date"
+                  className="input"
+                  value={project.deadline ?? ""}
+                  onChange={(e) => set("deadline", e.target.value || null)}
+                  aria-describedby="p-deadline-hint"
+                />
+                <p id="p-deadline-hint" className="mt-1 text-[11px] text-muted">
+                  Insights shows the words a day you need.
+                </p>
               </div>
               <div className="sm:col-span-6">
                 <label className="label" htmlFor="p-premise">

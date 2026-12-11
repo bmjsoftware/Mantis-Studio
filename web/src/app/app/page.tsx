@@ -17,10 +17,17 @@ export default async function ProjectsPage({
   const plan = planFor(profile);
 
   // Books in the Trash for more than 30 days are deleted for good.
-  await supabase
-    .from("projects")
-    .delete()
-    .lt("deleted_at", new Date(Date.now() - 30 * 86_400_000).toISOString());
+  const expiredBefore = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const { data: expired } = await supabase.from("projects").select("id").lt("deleted_at", expiredBefore);
+  if (expired?.length) {
+    const ids = expired.map((p) => p.id as string);
+    const { data: art } = await supabase.from("book_images").select("prompt, seed, width, height").in("project_id", ids);
+    const { error } = await supabase.from("projects").delete().in("id", ids);
+    if (!error && art?.length) {
+      const { forgetUnused } = await import("@/lib/art-store");
+      await forgetUnused(supabase, user!.id, art).catch((e) => console.error("Freeing book art failed", e));
+    }
+  }
 
   const { data } = await supabase
     .from("projects")

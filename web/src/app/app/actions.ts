@@ -187,8 +187,12 @@ export async function restoreProject(projectId: string): Promise<{ error?: strin
 export async function purgeProject(projectId: string): Promise<{ error?: string } | void> {
   const { supabase, user } = await requireUser();
   if (!user) redirect("/login");
+  const { imagesOfProject, forgetUnused } = await import("@/lib/art-store");
+  const images = await imagesOfProject(supabase, projectId);
   const { error } = await supabase.from("projects").delete().eq("id", projectId).not("deleted_at", "is", null);
   if (error) return { error: error.message };
+  // Free the book's stored covers and illustrations (pictures still saved in another book are kept).
+  await forgetUnused(supabase, user.id, images).catch((e) => console.error("Freeing book art failed", e));
   revalidatePath("/app/trash");
 }
 
@@ -211,6 +215,8 @@ export async function deleteAccount(confirmEmail: string): Promise<{ error?: str
   }
   const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
   if (error) return { error: error.message };
+  const { forgetFolder } = await import("@/lib/art-store");
+  await forgetFolder(user.id).catch((e) => console.error("Deleting book art folder failed", e));
   await supabase.auth.signOut();
   redirect("/?deleted=1");
 }

@@ -73,18 +73,7 @@ export async function DELETE(req: Request) {
   const specs = (Array.isArray(body?.specs) ? body.specs : []).slice(0, 12).map((s: Record<string, unknown>) =>
     clampSpec({ prompt: String(s?.prompt ?? ""), seed: Number(s?.seed), width: Number(s?.width), height: Number(s?.height) }),
   );
-  const unused = [];
-  for (const s of specs.filter((s: { prompt: string }) => s.prompt.trim())) {
-    const { count } = await supabase
-      .from("book_images")
-      .select("id", { count: "exact", head: true })
-      .eq("prompt", s.prompt)
-      .eq("seed", s.seed)
-      .eq("width", s.width)
-      .eq("height", s.height);
-    if (!count) unused.push(s);
-  }
-  const { forgetImages } = await import("@/lib/art-store");
-  await forgetImages(user.id, unused);
-  return NextResponse.json({ deleted: unused.length });
+  const { forgetUnused } = await import("@/lib/art-store");
+  const deleted = await forgetUnused(supabase, user.id, specs);
+  return NextResponse.json({ deleted });
 }

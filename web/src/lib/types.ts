@@ -9,6 +9,8 @@ export interface Project {
   canon_rules: string;
   style_guide: string;
   target_words: number;
+  /** Optional "finish by" date (YYYY-MM-DD). */
+  deadline?: string | null;
   style_dials?: Record<string, number> | null;
   /** Keep the World Bible, canon rules and summaries updated by AI as the writer works (default on). */
   auto_canon?: boolean;

@@ -54,6 +54,7 @@ create table if not exists public.projects (
   canon_rules text not null default '',   -- hard canon rules the AI must never break
   style_guide text not null default '',   -- voice / tone guidance for the AI
   target_words integer not null default 80000,
+  deadline date,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
