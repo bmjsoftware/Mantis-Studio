@@ -430,7 +430,9 @@ class StoryEngine:
         style_lens_block = (
             "AUTHOR & STYLE LENS (craft traits only; original prose required):\n"
             f"{style_lens_context[:2200]}\n"
-            f"{('Craft control sliders:\n' + lens_settings_text) if lens_settings_text else ''}\n\n"
+            # Python 3.10/3.11 don't allow a backslash inside an f-string expression.
+            + (("Craft control sliders:\n" + lens_settings_text) if lens_settings_text else "")
+            + "\n\n"
             if style_lens_context
             else ""
         )
