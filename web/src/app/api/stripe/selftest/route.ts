@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { ensurePriceId, stripe, stripeConfigured, syncSubscription } from "@/lib/stripe";
+import { ensurePriceId, siteUrl, stripe, stripeConfigured, syncSubscription } from "@/lib/stripe";
+import { WEBHOOK_EVENTS, WEBHOOK_PATH, webhookUrl } from "@/lib/stripe-webhook";
 import { createAdminClient, getProfile, requireUser } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
@@ -56,9 +57,22 @@ export async function POST() {
     const afterCancel = await planNow();
     check('Plan returns to "free" after cancelling', afterCancel === "free", String(afterCancel));
 
-    const hooks = await s.webhookEndpoints.list({ limit: 20 });
-    const hook = hooks.data.find((h) => h.url.includes("/api/stripe/webhook"));
-    check("Webhook endpoint is set up and enabled", !!hook && hook.status === "enabled", hook ? `${hook.url} (${hook.status})` : "none found");
+    // The webhook is created here (test mode, admins only) when it's missing, so its account always
+    // matches the key the site uses. Its signing secret is never returned or stored: the webhook
+    // route re-fetches each event from Stripe instead.
+    const target = webhookUrl(siteUrl());
+    const hooks = await s.webhookEndpoints.list({ limit: 100 });
+    let hook = hooks.data.find((h) => h.url === target) ?? hooks.data.find((h) => h.url.includes(WEBHOOK_PATH));
+    let created = false;
+    if (!hook && target.startsWith("https://")) {
+      hook = await s.webhookEndpoints.create({ url: target, enabled_events: [...WEBHOOK_EVENTS], description: "MANTIS Studio (created by the billing self-test)" });
+      created = true;
+    }
+    check(
+      "Webhook endpoint is set up and enabled",
+      !!hook && hook.status === "enabled",
+      hook ? `${hook.url} (${hook.status}${created ? ", just created" : ""})` : `none found for ${target}`,
+    );
   } catch (e) {
     check("Stripe call", false, e instanceof Error ? e.message : String(e));
   } finally {
